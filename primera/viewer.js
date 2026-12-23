@@ -4485,13 +4485,15 @@ const { group, material, mesh, box, surface, canvasMap, tube, removeNamed } = mo
 // Millimetres in the plane of the centre stack, right, up, towards the driver.
 // One print for the fascia and raised keys. UVs are cut from the same drawing.
 function fascia() {
-  const map = canvasMap(960, 1040, c => {
-    c.scale(5,5);
+  // Render the same layout twice. The second pass masks out the plastics,
+  // the cassette door and the storage slot, leaving only translucent legends.
+  const draw = backlit => (c,w) => {
+    c.scale(w/192,w/192);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
     const fill = (x,y,w,h,colour,r=0) => {
-      c.fillStyle = colour;
+      c.fillStyle = backlit ? '#000' : colour;
       c.beginPath(); c.roundRect(x,y,w,h,r); c.fill();
     };
     const ink = '#e0e0d6', key = '#383b40';
@@ -4519,12 +4521,14 @@ function fascia() {
     fill(2,29,188,47,'#212326',1);
     fill(35,31,122,13,'#090a0c',1);
     fill(37,33,118,9,'#191b1c');
-    label('AUTO REVERSE',96,37.5,3.4,'#b1b3ad');
+    if(!backlit) label('AUTO REVERSE',96,37.5,3.4,'#b1b3ad');
     fill(49,46,94,14,'#06090a',1);
     fill(51,47,90,12,'#132821');
-    label('FM 1',63,53,4.3,'#a9cd98');
-    label('98.8',95,53,10,'#aed993');
-    label('ST     MHz',127,53,4,'#a9cd98');
+    if(!backlit){
+      label('FM 1',63,53,4.3,'#a9cd98');
+      label('98.8',95,53,10,'#aed993');
+      label('ST     MHz',127,53,4,'#a9cd98');
+    }
     label('VOL',18,36);
     label('TUNE',174,36);
     for(let i=0;i<6;i++) {
@@ -4542,7 +4546,8 @@ function fascia() {
       const x=22+i*37;
       fill(x-17,135,34,17,key,1);
       if(i<4) {
-        fill(x-4,137,3,3,ink,1.5);
+        c.fillStyle=ink;
+        c.beginPath(); c.arc(x-2.5,138.5,1.5,0,Math.PI*2); c.fill();
         line([[x-3,141],[x-3,146],[x+1,146],[x+4,150]],ink,1.5);
         if(i<2) line([[x+8,142],[x,142],[x+2,140],[x,142],[x+2,144]]);
         if(i>0) line([[x+8,144],[x+6,150],[x+5,148],[x+6,150],[x+8,149]]);
@@ -4555,15 +4560,18 @@ function fascia() {
     }
     for(const y of [162,182]) fill(13,y,117,4,'#060709',2);
     for(let i=0;i<13;i++) {
-      fill(15+i*9.4,171,8.5,3,i<6?'#3793e3':i===6?'#d7d7cf':'#ee4e37');
+      c.fillStyle=i<6?'#3793e3':i===6?'#d7d7cf':'#ee4e37';
+      c.fillRect(15+i*9.4,171,8.5,3);
     }
     for(let i=0;i<5;i++) {
       const a=(i-2)*.68;
       label(i===0?'OFF':String(i),161+22*Math.sin(a),181-22*Math.cos(a),5);
     }
     label('COOL',21,195); label('HOT',121,195);
-  });
-  return material(0xffffff,.7,0,{map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.23});
+  };
+  const map=canvasMap(960,1040,draw(false));
+  const emissiveMap=canvasMap(768,832,draw(true));
+  return material(0xffffff,.7,0,{map,emissiveMap,emissive:0xffefd2,emissiveIntensity:0});
 }
 
 function lever(car, trim, recess) {
@@ -4616,7 +4624,8 @@ function consolePanel(car) {
   face.rotation.y=Math.PI*.45;
   face.scale.setScalar(.001);
   const trim=material(0x303135,.62), black=material(0x08090a,.9);
-  const blade=material(0x47494c,.59), white=material(0xe4dfce,.56);
+  const blade=material(0x47494c,.59);
+  const white=material(0xe4dfce,.56,0,{emissive:0xffefd2,emissiveIntensity:0});
   const print=fascia();
   const block=(x,y,z,w,h,d,m,r=0)=>box(face,[x,y,z],[w,h,d],m,r);
   block(0,122,15,247,77,18,trim,8);
@@ -4633,8 +4642,13 @@ function consolePanel(car) {
     const item=surface(face,1,1,(u,v)=>[x+w*u-96,73-y-h*(1-v),z],print);
     const uv=item.geometry.attributes.uv;
     for(let i=0;i<uv.count;i++) uv.setXY(i,(x+w*uv.getX(i))/192,1-(y+h*(1-uv.getY(i)))/208);
+    return item;
   }
   decal(0,0,192,208,23.3);
+  // The receiver's green LCD has its own light, independent of the lamps.
+  const lcd=material(0xffffff,.7,0,{map:print.map,emissiveMap:print.map,
+    emissive:0xffffff,emissiveIntensity:.55});
+  decal(51,47,90,12,23.6).material=lcd;
   for(const [count,x,y,w,h,pitch] of [[5,1,1,36,21,38],[6,36,63,18,10,20],[5,5,135,34,17,37]]){
     for(let i=0;i<count;i++){
       const left=x+pitch*i;
@@ -4657,6 +4671,10 @@ function consolePanel(car) {
     block(x,y+3,40.5,2,3,1,white);
   }
   lever(car,trim,black);
+  return mode=>{
+    print.emissiveIntensity=mode ? .85 : 0;
+    white.emissiveIntensity=mode ? .54 : 0;
+  };
 }
 
 return {consolePanel};
@@ -4767,8 +4785,10 @@ function cabin(car) {
     }
   });
   for(let i=-1;i<=1;i++)box(g,[-.502,.736,.655+i*.027],[.012,.036,.025],trim,.003);
-  surface(g,1,1,(u,v)=>[-.495,.736+.03*(v-.5),.655+.081*(.5-u)],
-    new T.MeshBasicMaterial({map:icons,transparent:true,depthWrite:false}));
+  const switches=material(0xffffff,.7,0,{map:icons,transparent:true,depthWrite:false,
+    emissiveMap:icons,emissive:0xffefd1,emissiveIntensity:0});
+  surface(g,1,1,(u,v)=>[-.495,.736+.03*(v-.5),.655+.081*(.5-u)],switches);
+  return mode => { switches.emissiveIntensity=mode ? .88 : 0; };
 }
 
 
@@ -5162,7 +5182,6 @@ return {steeringWheel};
 
 modules["dash.js"] = (()=>{
 const { steeringWheel } = modules["steering.js"];
-
 const { group, material, box, surface, canvasMap, tube, removeNamed } = modules["parts.js"];
 
 // Local coordinates in millimetres: right, up, towards the driver.
@@ -5173,11 +5192,6 @@ function frame(parent, name, x, y, tilt) {
   g.rotation.set(-tilt * rad, Math.PI / 2, 0, 'YXZ');
   g.scale.setScalar(.001);
   return g;
-}
-
-function ink(map, strength = .48) {
-  return material(0xffffff, .73, 0, { map, emissiveMap: map,
-    emissive: 0xffffff, emissiveIntensity: strength });
 }
 
 // The early clock and speedometer share wide, squared numerals.
@@ -5237,15 +5251,9 @@ function clockFace(c) {
 
 function face(kind, labels, start, sweep, divisions) {
   const small = kind==='fuel'||kind==='temp';
-  return canvasMap(1024, 1024, c => {
+  const map = canvasMap(1024, 1024, c => {
     c.scale(2,2);
     c.translate(256,256);
-    const gradient = c.createRadialGradient(0,34,70,0,0,252);
-    gradient.addColorStop(0,'#15171c');
-    gradient.addColorStop(.76,'#101218');
-    gradient.addColorStop(1,'#07080b');
-    c.fillStyle=gradient;
-    c.fillRect(-256,-256,512,512);
     c.textAlign='center';
     c.textBaseline='middle';
     if(kind==='clock')return clockFace(c);
@@ -5287,18 +5295,39 @@ function face(kind, labels, start, sweep, divisions) {
       c.fillText('VDO',0,182);
       c.restore();
       // Retain the existing odometer reading above the spindle.
-      c.fillStyle='#040506';
-      c.fillRect(-87,-94,174,42);
       c.font='bold 29px monospace';
       [...'148206'].forEach((digit,i)=>{
         const x=(i-2.5)*27;
-        c.fillStyle='#24252a';
-        c.fillRect(x-12,-90,24,33);
         c.fillStyle='#dedfdc';
         c.fillText(digit,x,-72);
       });
     }
   });
+
+  // Only the printed marks transmit light. Capture them before backing
+  // the artwork with the odometer drums and the opaque charcoal dial.
+  const emissiveMap=canvasMap(512,512,c=>{
+    c.fillStyle='#000';
+    c.fillRect(0,0,512,512);
+    c.shadowColor='rgba(255,235,198,.48)';
+    c.shadowBlur=4;
+    c.drawImage(map.image,0,0,512,512);
+  });
+  const c=map.image.getContext('2d');
+  c.globalCompositeOperation='destination-over';
+  if(kind==='speed'){
+    c.fillStyle='#24252a';
+    for(let i=0;i<6;i++) c.fillRect((i-2.5)*27-12,-90,24,33);
+    c.fillStyle='#040506';
+    c.fillRect(-87,-94,174,42);
+  }
+  const gradient=c.createRadialGradient(0,34,70,0,0,252);
+  gradient.addColorStop(0,'#15171c');
+  gradient.addColorStop(.76,'#101218');
+  gradient.addColorStop(1,'#07080b');
+  c.fillStyle=gradient;
+  c.fillRect(-256,-256,512,512);
+  return material(0xffffff,.73,0,{ map,emissiveMap,emissive:0xffefd2,emissiveIntensity:0 });
 }
 
 function clock(d,disk,mats) {
@@ -5324,14 +5353,15 @@ function clock(d,disk,mats) {
   };
 }
 
-function instrument(g, kind, x, y, r, map, mats) {
+function instrument(g, kind, x, y, r, print, mats) {
   const d = group(g,kind);
   d.position.set(x,y,0);
   const disk = (radius,z,m) => surface(d,64,1,(u,v) => {
     const a = -u*2*Math.PI;
     return [radius*v*Math.cos(a),radius*v*Math.sin(a),z];
   },m);
-  const plate = disk(r,1,ink(map));
+  const plate = disk(r,1,print);
+  mats.dials.push(print);
   const uv = plate.geometry.attributes.uv, pos = plate.geometry.attributes.position;
   for (let i = 0; i < uv.count; i++) {
     uv.setXY(i, .5 + pos.getX(i)/(2*r), .5 + pos.getY(i)/(2*r));
@@ -5386,38 +5416,87 @@ function cluster(car, mats) {
   return clock(d,disk,mats);
 }
 
+// Printed position lamps and dipped beam symbols, with a white index mark.
+function lightSwitch(stalk) {
+  const legend=canvasMap(440,140,c=>{
+    c.fillStyle=c.strokeStyle='#e3e1d8';
+    c.lineWidth=7;
+    c.lineCap='round';
+    c.font='bold 53px Arial';
+    c.fillText('OFF',10,82);
+    c.beginPath();
+    for(const side of [-1,1]){
+      c.save();
+      c.translate(220,62);
+      c.scale(side,1);
+      c.moveTo(8,-27);
+      c.lineTo(8,27);
+      c.bezierCurveTo(42,27,42,-27,8,-27);
+      for(const y of [-17,0,17]){
+        c.moveTo(45,y); c.lineTo(61,y*1.3);
+      }
+      c.restore();
+    }
+    c.moveTo(363,32);
+    c.bezierCurveTo(435,32,435,90,363,90);
+    c.quadraticCurveTo(351,61,363,32);
+    for(const y of [31,47,63,79]){
+      c.moveTo(343,y); c.lineTo(304,y+16);
+    }
+    c.stroke();
+  });
+  surface(stalk,1,1,(u,v)=>[44*u-16,14*v-7,11.8],
+    material(0xffffff,.6,0,{map:legend,transparent:true,depthWrite:false}));
+  const index=box(stalk,[0,-5.1,11.85],[5.4,1.2,.3],material(0xf0ede0,.6));
+  return mode=>{ index.position.x=[-9,6,20][mode]; };
+}
+
 function steering(car,mats) {
   const g = frame(car,'kierownica_P10',-.365,.862,22);
   const grip = material(0x2b292a,.68);
   steeringWheel(g);
   box(g,[0,-8,-27],[97,92,57],grip,16);
+  let setSwitch;
   for (const side of [-1,1]) {
     // Switches behind the wheel. The ends point slightly towards the driver.
     tube(g,[[side*27,4,-71],[side*96,10,-66],[side*142,22,-56],
       [side*170,26,-47]],7,grip,12);
-    const stalk = group(g,'manetka');
+    const stalk = group(g,side < 0 ? 'manetka_swiatel' : 'manetka');
     stalk.position.set(side*168,26,-47);
     stalk.rotation.z = side*.12;
     box(stalk,[0,0,0],[71,21,23],mats.ring,7);
     box(stalk,[side*27,0,0],[19,23,25],grip,6);
+    if(side < 0) {
+      setSwitch=lightSwitch(stalk);
+      continue;
+    }
     const legend = canvasMap(384,96,c=>{
       c.font = 'bold 57px Arial';
       c.textAlign = 'center';
       c.fillStyle = '#d8d8d2';
-      c.fillText(side < 0 ? '◀   ▶  OFF' : 'INT   LO   HI',192,68);
+      c.fillText('INT   LO   HI',192,68);
     });
     surface(stalk,1,1,(u,v)=>[(u-.5)*41-side*6,(v-.5)*10,11.8],
-      new T.MeshBasicMaterial({map:legend,transparent:true,depthWrite:false}));
+      material(0xffffff,.6,0,{map:legend,transparent:true,depthWrite:false}));
   }
+  return setSwitch;
 }
 
 function dash(car) {
   removeNamed(car,'zegary','kierownica','kierownica_poduszka','kierownica_znak','manetka_L','manetka_P');
   const mats = { ring:material(0x202023,.53), black:material(0x0e0e10,.82),
-    white:material(0xf0f3ff,.51,.03,{emissive:0xdde6ff,emissiveIntensity:.38}),
-    orange:material(0xff5920,.5,0,{emissive:0xff4c12,emissiveIntensity:.36}) };
+    dials:[],
+    white:material(0xf0f3ff,.51,.03,{emissive:0xffefd2,emissiveIntensity:0}),
+    orange:material(0xff5920,.5,0,{emissive:0xff4c12,emissiveIntensity:0}) };
   const updateClock=cluster(car,mats);
-  steering(car,mats);
+  const setSwitch=steering(car,mats);
+  updateClock.setLights=mode=>{
+    setSwitch(mode);
+    for(const dial of mats.dials) dial.emissiveIntensity=mode ? 1.42 : 0;
+    mats.white.emissiveIntensity=mode ? .83 : 0;
+    mats.orange.emissiveIntensity=mode ? .76 : 0;
+  };
+  updateClock.setLights(0);
   return updateClock;
 }
 
@@ -5466,9 +5545,10 @@ function mirrors(renderer,scene,car,eye) {
     camera.position.copy(eye).addScaledVector(normal,-2*offset.dot(normal));
     camera.lookAt(middle);
     camera.updateMatrixWorld(true);
-    const target=new T.WebGLRenderTarget(side ? 384 : 640,side ? 224 : 208);
+    const target=item.target ??= new T.WebGLRenderTarget(side ? 384 : 640,side ? 224 : 208);
     renderer.setRenderTarget(target);
     renderer.render(scene,camera);
+    if (item.image) return; // Same eye and projection, only the lighting changed.
     const attr=pane.geometry.attributes.position, uv=[], p=new V();
     const magnification=side ? 1.52 : 1.22;
     for(let i=0;i<attr.count;i++){
@@ -5478,15 +5558,15 @@ function mirrors(renderer,scene,car,eye) {
     pane.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     item.image=new T.MeshBasicMaterial({map:target.texture,color:side ? 0xdce3eb : 0xeef1f6,side:T.DoubleSide});
   }
-  let ready=false;
+  let lastLight;
   return on=>{
-    if(on && !ready){
+    if(on && lastLight !== scene.environmentIntensity){
       const previous=renderer.getRenderTarget();
       scene.updateMatrixWorld(true);
       for(const housing of housings)housing.visible=false;
       try {
         for(const item of panes)reflect(item);
-        ready=true;
+        lastLight=scene.environmentIntensity;
       } finally {
         renderer.setRenderTarget(previous);
         for(const housing of housings)housing.visible=true;
@@ -6242,10 +6322,78 @@ function studio(renderer,scene,room) {
   const rim=new T.DirectionalLight(0xe2efff,.72);
   rim.position.set(4,3,-4);
   scene.add(key,rim);
+  // Dim the light sources, not the exposure. The car's bulbs retain
+  // their own colour and intensity, even with the studio lights off.
+  return night => {
+    scene.background.set(night ? 0x192234 : 0xc3c7cb);
+    scene.environmentIntensity=night ? .15 : .88;
+    key.color.set(night ? 0xbfd4f8 : 0xfff7ed);
+    key.intensity=night ? .24 : 1.15;
+    rim.color.set(night ? 0xc7daff : 0xe2efff);
+    rim.intensity=night ? .29 : .72;
+  };
 }
 
 
 return {studio};
+})();
+
+modules["lighting.js"] = (()=>{
+
+
+// Project the grip, not a fixed screen rectangle. This follows the driver's
+// gaze, zoom and aspect ratio. Allow a fingertip even at the widest angle.
+function stalkTarget(stalk, camera, canvas) {
+  const a=new T.Vector3(), b=new T.Vector3();
+  function project(p,x,r) {
+    stalk.localToWorld(p.set(x,0,11)).project(camera);
+    p.x=r.left+(p.x+1)*r.width/2;
+    p.y=r.top+(1-p.y)*r.height/2;
+  }
+  return e => {
+    const r=canvas.getBoundingClientRect();
+    project(a,-27,r);
+    project(b,27,r);
+    if (a.z < -1 || a.z > 1 || b.z < -1 || b.z > 1) return false;
+    const dx=b.x-a.x, dy=b.y-a.y, len2=dx*dx+dy*dy;
+    const x=e.clientX-a.x, y=e.clientY-a.y;
+    const t=T.MathUtils.clamp((x*dx+y*dy)/(len2 || 1),0,1);
+    const radius=Math.max(e.pointerType==='touch' ? 22 : 12,Math.sqrt(len2)*.24);
+    return Math.hypot(x-dx*t,y-dy*t) <= radius;
+  };
+}
+
+function lightingControls(query, setLights, setNight) {
+  const lights=document.getElementById('b-lights'), sky=document.getElementById('b-night');
+  const names=['Wyłączone','Pozycyjne','Mijania'];
+  let night=query.has('night');
+  let mode=['0','1','2'].indexOf(query.get('lights'));
+  if (mode<0) mode=0;
+  function showMode() {
+    setLights(mode);
+    lights.dataset.mode=String(mode);
+    lights.querySelector('span').textContent=names[mode];
+    lights.setAttribute('aria-label','Światła ' + names[mode].toLowerCase() +
+      '. Przełącz na ' + names[(mode+1)%3].toLowerCase());
+  }
+  function showTime() {
+    setNight(night);
+    sky.setAttribute('aria-pressed',String(night));
+    document.body.classList.toggle('night',night);
+  }
+  function cycle() {
+    mode=(mode+1)%3;
+    showMode();
+  }
+  showTime();
+  showMode();
+  lights.addEventListener('click',cycle);
+  sky.addEventListener('click',()=>{ night=!night; showTime(); });
+  document.body.classList.add('lighting');
+  return cycle;
+}
+
+return {stalkTarget,lightingControls};
 })();
 
 modules["ground.js"] = (()=>{
@@ -6433,7 +6581,7 @@ return {coatings};
 
 modules["front.js"] = (()=>{
 
-const { group, material, box, surface, canvasMap, tube, removeNamed } = modules["parts.js"];
+const { group, material, mesh, box, surface, canvasMap, tube, removeNamed } = modules["parts.js"];
 
 // Fluted glass. The optical pattern is split into horizontal bands with
 // different focal widths. Mipmaps keep the facets quiet at normal distance.
@@ -6522,7 +6670,13 @@ function lamp(car, parent, sign, indicator, m) {
 
   // A recessed, continuous silvered bowl, with a slightly flatter base
   // behind the main bulb. The indicator wraps the corner with a shallower cup.
-  field(40, 18, (u,v) => point(u,v,.005 + (indicator ? .027 : .051) * bulge(u,v)), m.silver);
+  const bowl = field(40, 18, (u,v) => point(u,v,.005 + (indicator ? .027 : .051) * bulge(u,v)),
+    indicator ? m.silver : m.reflector);
+  // Both position bulbs sit towards the grille, even on the mirrored side.
+  if (!indicator && sign < 0) {
+    const uv = bowl.geometry.attributes.uv;
+    for (let i=0; i<uv.count; i++) uv.setX(i, 1-uv.getX(i));
+  }
   const center = indicator ? .34 : .52;
   const radius = indicator ? .10 : .041;
   field(28, 8, (u,v) => {
@@ -6567,6 +6721,62 @@ function grille(parts, sign, m) {
   }
 }
 
+// One shared pair of maps for the bulbs behind the fluted lenses. Keep the
+// small position lamp lit when the main reflector fills with halogen light.
+function bulbMap(dipped) {
+  return canvasMap(384, 128, (c,w,h) => {
+    c.fillStyle = '#000';
+    c.fillRect(0,0,w,h);
+    const glow = (x,y,rx,ry) => {
+      c.save();
+      c.translate(x*w,y*h);
+      c.scale(rx*w,ry*h);
+      const g = c.createRadialGradient(0,0,0,0,0,1);
+      g.addColorStop(0,'#fff9e6');
+      g.addColorStop(.23,'#ffd698');
+      g.addColorStop(.62,'#ad783e');
+      g.addColorStop(1,'#401e0700');
+      c.fillStyle = g;
+      c.fillRect(-1,-1,2,2);
+      c.restore();
+    };
+    glow(.18,.61,.19,.47);
+    if (dipped) glow(.52,.53,.53,.73);
+  });
+}
+
+// The studio floor is unlit. Project both dipped beams onto it in one
+// transparent pass, with a soft near edge and widening, overlapping lobes.
+function beams(parent) {
+  const map = canvasMap(384, 256, (c,w,h) => {
+    const pixels = c.createImageData(w,h);
+    for (let x=0; x<w; x++) {
+      const d = 10*(1-x/w), spread = .34 + .18*d;
+      const fade = (1-Math.exp(-.52*d*d))*Math.exp(-.22*d) *
+        (1-T.MathUtils.smoothstep(d,7,10));
+      for (let y=0; y<h; y++) {
+        const z = 8*(y/h-.5), offset = .52+.085*d;
+        const lobe = v => Math.exp(-((v/spread)**2));
+        const a = fade*(lobe(z-offset) + lobe(z+offset));
+        const i = (y*w+x)*4;
+        pixels.data[i] = 255;
+        pixels.data[i+1] = 232;
+        pixels.data[i+2] = 191;
+        pixels.data[i+3] = a*255;
+      }
+    }
+    c.putImageData(pixels,0,0);
+  });
+  const patch = mesh(parent, new T.PlaneGeometry(10,8), new T.MeshBasicMaterial({
+    map, transparent:true, opacity:.55, blending:T.AdditiveBlending,
+    depthWrite:false, toneMapped:false,
+  }), 'snopy_swiatel');
+  patch.rotation.x = -Math.PI/2;
+  patch.position.set(-7.14,0,0);
+  patch.visible = false;
+  return patch;
+}
+
 function front(car) {
   car.updateMatrixWorld(true);
   const parts = group(car, 'przod_optyka');
@@ -6579,12 +6789,25 @@ function front(car) {
     cap: material(0x838381, .33, .73, both),
     mainGlass: glass(false), sideGlass: glass(true),
   };
+  const position = bulbMap(false), dipped = bulbMap(true), patch = beams(parts);
+  m.reflector = m.silver.clone();
+  m.reflector.emissiveMap = position;
+  m.mainGlass.emissiveMap = m.mainGlass.map;
   removeNamed(car, 'atrapa_poprzeczka_L', 'atrapa_poprzeczka_P');
   for (const sign of [1, -1]) {
     lamp(car, parts, sign, false, m);
     lamp(car, parts, sign, true, m);
     grille(parts, sign, m);
   }
+  return mode => {
+    const low = mode === 2;
+    m.reflector.emissiveMap = low ? dipped : position;
+    m.reflector.emissive.set(0xffffff);
+    m.reflector.emissiveIntensity = low ? 5 : mode ? 1.65 : 0;
+    m.mainGlass.emissive.set(0xffe9bc);
+    m.mainGlass.emissiveIntensity = low ? 1.8 : mode ? .09 : 0;
+    patch.visible = low;
+  };
 }
 
 return {front};
@@ -6704,11 +6927,44 @@ function lock(parent, rubber) {
   box(parent, [2.1317, .597, -.439], [.001, .002, .013], rubber, .00045);
 }
 
+// Multiply a pair of small pools of light by the existing artwork so that
+// the plate embossing and the ribs on the tail lenses both remain legible.
+function litMap(map, w, h, centres, y, rx, ry) {
+  const light = canvasMap(w,h,c => {
+    c.fillStyle = '#000';
+    c.fillRect(0,0,w,h);
+    c.globalCompositeOperation = 'lighter';
+    for (const x of centres) {
+      c.save();
+      c.translate(x,y);
+      c.scale(rx,ry);
+      const g = c.createRadialGradient(0,0,0,0,0,1);
+      g.addColorStop(0,'#fff');
+      g.addColorStop(.45,'#ddd');
+      g.addColorStop(1,'#000');
+      c.fillStyle = g;
+      c.fillRect(-1,-1,2,2);
+      c.restore();
+    }
+    c.globalCompositeOperation = 'multiply';
+    c.drawImage(map.image,0,0,w,h);
+  });
+  light.flipY = map.flipY;
+  return light;
+}
+
 function rear(car) {
   car.updateMatrixWorld(true);
   const trim = group(car, 'lampy_tylne');
   const rubber = material(0x161417, .52), surround = material(0x272428, .4);
   const finish = optics();
+  // Light the outer red chambers only. The upper lenses and inner
+  // reflectors on the boot lid stay dark.
+  finish.emissiveMap = litMap(finish.map, 576,194,[359],143,115,49);
+  const plate = car.getObjectByName('tablica_tyl');
+  // The front and rear plates share a material in the GLB.
+  plate.material = plate.material.clone();
+  plate.material.emissiveMap = litMap(plate.material.map, 780,180,[193,587],0,335,272);
   removeNamed(car, 'tablica_wneka', 'tablica_wneka_obrys', 'lampa_cofania_L', 'lampa_cofania_P');
   for (const side of ['L', 'P']) {
     for (const type of ['amb', 'red']) {
@@ -6739,6 +6995,12 @@ function rear(car) {
   }
   box(trim, [2.139, .737, 0], [.003, .132, .539], rubber, .0014);
   lock(trim, rubber);
+  return mode => {
+    finish.emissive.set(0xff6550);
+    finish.emissiveIntensity = mode ? 1.6 : 0;
+    plate.material.emissive.set(0xffe6bc);
+    plate.material.emissiveIntensity = mode ? .72 : 0;
+  };
 }
 
 return {rear};
@@ -6818,6 +7080,7 @@ const { doors } = modules["doors.js"];
 const { glazing } = modules["glass.js"];
 const { wheels } = modules["wheels.js"];
 const { studio } = modules["studio.js"];
+const { lightingControls, stalkTarget } = modules["lighting.js"];
 const { ground } = modules["ground.js"];
 const { coatings } = modules["coatings.js"];
 const { front } = modules["front.js"];
@@ -6844,7 +7107,7 @@ renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-studio(renderer,scene,q.has('room'));
+const setStudio = studio(renderer,scene,q.has('room'));
 const {floor,shadow} = ground(scene);
 if (sil || q.has('nofloor')) { floor.visible = false; shadow.visible = false; }
 if (sil) { scene.background = new THREE.Color(0xffffff); const cap = document.getElementById('cap'); if (cap) cap.style.display = 'none'; }
@@ -6903,6 +7166,9 @@ function setView(name) {
 // ---- widok z fotela kierowcy: kamera stoi w miejscu oczu, przeciaganie obraca glowe, szczypanie / kolko zmienia zblizenie
 const EYE = new THREE.Vector3(0.13, 1.14, 0.36);
 let driverMirrors, lastDriverPose, updateClock, lastMinute;
+let hitsStalk, cycleLights, tap;
+const ptr = new Map();
+let pinch = 0;
 function syncClock() {
   if (!updateClock) return;
   const now = Date.now(), minute = Math.floor(now/60000);
@@ -6930,6 +7196,10 @@ function drvApply() {
 function setDriver(on) {
   if (on === drv.on) return;
   drv.on = on;
+  ptr.clear();
+  tap = null;
+  pinch = 0;
+  canvas.style.cursor = '';
   lastDriverPose = null;
   driverMirrors?.(on);
   document.body.classList.toggle('kier', on);
@@ -6947,12 +7217,29 @@ function setDriver(on) {
     controls.update();
   }
 }
-const ptr = new Map();
-let pinch = 0;
-canvas.addEventListener('pointerdown', (e) => { if (drv.on) { ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture?.(e.pointerId); pinch = 0; } });
+function fingerDistance() {
+  const [a,b] = ptr.values();
+  return Math.hypot(a[0]-b[0],a[1]-b[1]);
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!drv.on) return;
+  ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  tap = ptr.size===1 && e.button===0 && hitsStalk?.(e) ? e : null;
+  canvas.setPointerCapture?.(e.pointerId);
+  // Measure at second contact so even a short pinch works from the stalk.
+  pinch = ptr.size===2 ? fingerDistance() : 0;
+});
 canvas.addEventListener('pointermove', (e) => {
   const o = ptr.get(e.pointerId);
-  if (!drv.on || !o) return;
+  if (!drv.on) return;
+  if (!o) {
+    if (e.pointerType==='mouse') canvas.style.cursor = hitsStalk?.(e) ? 'pointer' : '';
+    return;
+  }
+  if (tap) {
+    if (Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY) < 7) return;
+    tap = null;
+  }
   if (ptr.size === 1) {
     const k = THREE.MathUtils.degToRad(persp.fov) / canvas.clientHeight;     // obraz idzie za palcem
     drv.yaw = clamp(drv.yaw - (e.clientX - o[0]) * k, -2.6, 2.6);
@@ -6960,12 +7247,18 @@ canvas.addEventListener('pointermove', (e) => {
   }
   ptr.set(e.pointerId, [e.clientX, e.clientY]);
   if (ptr.size === 2) {
-    const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const d = fingerDistance();
     if (pinch) drv.zoom = clamp(drv.zoom * d / pinch, 1, 3);
     pinch = d;
   }
 });
-for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => { ptr.delete(e.pointerId); pinch = 0; });
+for (const t of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(t, e => {
+  if (!ptr.delete(e.pointerId)) return;
+  if (t==='pointerup' && tap?.pointerId===e.pointerId &&
+      Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<7) cycleLights();
+  tap = null;
+  pinch = 0;
+});
 canvas.addEventListener('wheel', (e) => { if (drv.on) { e.preventDefault(); drv.zoom = clamp(drv.zoom * Math.exp(-e.deltaY * 0.001), 1, 3); } }, { passive: false });
 
 // przejscie przez krotkie przyciemnienie; stan trzyma adres (#kierowca), wiec dziala tez "wstecz" w telefonie
@@ -7022,9 +7315,9 @@ resize();
 const info = document.getElementById('load');
 new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
   const car = g.scene;
+  const switches = [];
   if (car.getObjectByName('wneka_f_head_L') && !sil) {
-    front(car);
-    rear(car);
+    switches.push(front(car),rear(car));
     finish(car);
     wheels(car);
     body(car);
@@ -7032,10 +7325,9 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     seats(car);
     updateClock = dash(car);
     syncClock();
-    consolePanel(car);
-    cabin(car);
+    switches.push(updateClock.setLights,consolePanel(car),cabin(car));
   }
-  let tris = 0;
+  let tris = 0, lining;
   g.scene.traverse((o) => {
     if (!o.isMesh) return;
     tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
@@ -7043,7 +7335,7 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     if (m.name === 'szyba') { m.transparent = true; m.depthWrite = false; m.envMapIntensity = 1.0; o.renderOrder = 2; }
     if (m.name === 'lakier') { m.envMapIntensity = 1.15; }
     if (m.map) m.map.anisotropy = 8;
-    if (m.name === 'podsufitka') { m.emissive.set(0x9a9a9c); m.emissiveIntensity = 0.28; }   // odbite swiatlo pod dachem
+    if (m.name === 'podsufitka') { lining=m; m.emissive.set(0x9a9a9c); m.emissiveIntensity = 0.28; }   // odbite swiatlo pod dachem
     if (m.name === 'zegary' || m.name === 'radio') { m.emissiveMap = m.map; m.emissive.set(0xffffff); m.emissiveIntensity = 0.7; }
     if (sil) { o.material = new THREE.MeshBasicMaterial({ color: 0x000000 }); if (/^wycieraczka/.test(o.name) || /^wycieraczka/.test(o.parent?.name || '')) o.visible = false; }
   });
@@ -7053,6 +7345,25 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
   }
   scene.add(g.scene);
   if (!sil && car.getObjectByName('lusterko_wew')) driverMirrors=mirrors(renderer,scene,car,EYE);
+  if (switches.length) {
+    const day=scene.background.clone();
+    const patch=car.getObjectByName('snopy_swiatel');
+    hitsStalk=stalkTarget(car.getObjectByName('manetka_swiatel'),persp,canvas);
+    cycleLights=lightingControls(q, mode => {
+      for (const apply of switches) apply(mode);
+      if (!floor.visible) patch.visible=false;
+      lastDriverPose=null;
+    }, night => {
+      setStudio(night);
+      // MeshBasicMaterial bypasses the studio lights. Match the edge of
+      // the baked floor texture to the current background in linear RGB.
+      const {r,g,b}=scene.background;
+      floor.material.color.setRGB(r/day.r,g/day.g,b/day.b);
+      if (lining) lining.emissiveIntensity=night ? .015 : .28;
+      if (drv.on) driverMirrors?.(true);
+      lastDriverPose=null;
+    });
+  }
   if (info) info.remove();
   window.__tris = tris;
   document.body.classList.add('gotowe');
@@ -7067,7 +7378,7 @@ function loop() {
   requestAnimationFrame(loop);
   syncClock();
   if (drv.on) {
-    // A static cabin only needs a new frame when the minute changes.
+    // The clock and lighting also invalidate this cached view.
     if (lastDriverPose && drv.yaw===lastDriverPose.yaw &&
         drv.pitch===lastDriverPose.pitch && drv.zoom===lastDriverPose.zoom) return;
     drvApply();

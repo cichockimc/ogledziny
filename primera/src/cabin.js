@@ -102,7 +102,9 @@ export function cabin(car) {
     }
   });
   for(let i=-1;i<=1;i++)box(g,[-.502,.736,.655+i*.027],[.012,.036,.025],trim,.003);
-  surface(g,1,1,(u,v)=>[-.495,.736+.03*(v-.5),.655+.081*(.5-u)],
-    new T.MeshBasicMaterial({map:icons,transparent:true,depthWrite:false}));
+  const switches=material(0xffffff,.7,0,{map:icons,transparent:true,depthWrite:false,
+    emissiveMap:icons,emissive:0xffefd1,emissiveIntensity:0});
+  surface(g,1,1,(u,v)=>[-.495,.736+.03*(v-.5),.655+.081*(.5-u)],switches);
+  return mode => { switches.emissiveIntensity=mode ? .88 : 0; };
 }
 

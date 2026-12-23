@@ -1,12 +1,14 @@
-// Test przyciskow na gotowej paczce: node gen/klik.cjs <port> (serwer w katalogu, w ktorym strona lezy pod /primera/)
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+// Test przyciskow na gotowej paczce: node src/klik.cjs <port> (serwer w katalogu, w ktorym strona lezy pod /primera/)
+const { chromium } = require(require.resolve('playwright', {paths:[__dirname, '/opt/npm-tools']}));
 (async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const b = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  require('node:fs').mkdirSync('shots',{recursive:true});
   let bad = 0;
   const ok = (n, v) => { if (!v) bad++; console.log(v ? 'OK  ' : 'ZLE ', n); };
   for (const [nm, o] of [['telefon', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }], ['komputer', { viewport: { width: 1200, height: 700 } }]]) {
     const p = await (await b.newContext(o)).newPage();
     p.on('pageerror', (e) => { bad++; console.log('BLAD JS', e.message); });
+    p.setDefaultTimeout(90000);
     const url = `http://localhost:${process.argv[2]}/primera/index.html`;
     await p.goto(url + '?still');
     await p.waitForFunction('document.body.classList.contains("gotowe")', null, { timeout: 90000 });
@@ -15,25 +17,47 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
     ok(nm + ': na zewnatrz widac "Wizytowka" i "Miejsce kierowcy"', await vis('#b-wiz') && await vis('#b-kier') && !(await vis('#b-wroc')));
     await p.screenshot({ path: `shots/klik_${nm}_1.png` });
     await p.click('#b-kier'); await p.waitForFunction('window.__drv.on', null, { timeout: 20000 });
-    ok(nm + ': w srodku widac tylko "Na zewnatrz"', await vis('#b-wroc') && !(await vis('#b-wiz')) && !(await vis('#b-kier')));
+    ok(nm + ': w srodku widac "Na zewnatrz"', await vis('#b-wroc') && !(await vis('#b-wiz')) && !(await vis('#b-kier')));
     await p.waitForTimeout(1500);
     await p.screenshot({ path: `shots/klik_${nm}_2.png` });
+    const mode = () => p.getAttribute('#b-lights','data-mode');
+    const night = () => p.getAttribute('#b-night','aria-pressed');
+    const press = id => o.hasTouch ? p.tap(id) : p.click(id);
+    ok(nm + ': start w dzień bez świateł', await mode()==='0' && await night()==='false');
+    await press('#b-night');
+    ok(nm + ': noc nie przełącza świateł', await mode()==='0' && await night()==='true');
+    // Centre of the physical stalk at the two default driver projections.
+    const [x,y]=o.hasTouch ? [92,440] : [442,440];
+    const tap = () => o.hasTouch ? p.touchscreen.tap(x,y) : p.mouse.click(x,y);
+    await tap();
+    ok(nm + ': manetka włącza pozycyjne', await mode()==='1');
+    await press('#b-lights');
+    ok(nm + ': przycisk włącza mijania', await mode()==='2');
+    await tap();
+    ok(nm + ': manetka wyłącza światła', await mode()==='0');
+    await tap();
+    await p.screenshot({ path: `shots/klik_${nm}_noc.png` });
     const y0 = await p.evaluate('window.__drv.yaw');
-    await p.mouse.move(200, 400); await p.mouse.down(); await p.mouse.move(120, 400, { steps: 3 }); await p.mouse.up();
+    await p.mouse.move(x,y); await p.mouse.down(); await p.mouse.move(x-80,y, { steps: 3 }); await p.mouse.up();
     ok(nm + ': przeciagniecie obraca glowe', (await p.evaluate('window.__drv.yaw')) - y0 > 0.05);
     await p.click('#b-wroc'); await p.waitForFunction('!window.__drv.on', null, { timeout: 20000 });
+    ok(nm + ': obrót od manetki i wyjście nie zmieniają świateł', await mode()==='1' && await night()==='true');
+    await press('#b-night');
+    ok(nm + ': dzień nie wyłącza pozycyjnych', await mode()==='1' && await night()==='false');
     ok(nm + ': przycisk wraca na zewnatrz', !(await on()) && await vis('#b-kier') && !p.url().includes('#kierowca'));
     await p.click('#b-kier'); await p.waitForFunction('window.__drv.on', null, { timeout: 20000 });
     await p.goBack(); await p.waitForFunction('!window.__drv.on', null, { timeout: 20000 });
     ok(nm + ': "wstecz" w przegladarce wraca na zewnatrz', p.url().includes('/primera/'));
-    await p.goto('about:blank'); await p.goto(url + '?still#kierowca');
+    await p.goto('about:blank'); await p.goto(url + '?still&night&lights=2#kierowca');
     await p.waitForFunction('window.__drv && window.__drv.on', null, { timeout: 90000 });
     await p.click('#b-wroc'); await p.waitForFunction('!window.__drv.on', null, { timeout: 20000 });
+    ok(nm + ': link do nocnego widoku ze światłami', await mode()==='2' && await night()==='true');
     ok(nm + ': wejscie wprost z adresu i powrot', p.url().includes('/primera/'));
     await p.route('https://lab.cichocki.co.uk/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>w</title>' }));
     await p.click('#b-wiz'); await p.waitForURL('https://lab.cichocki.co.uk/', { timeout: 20000 });
     ok(nm + ': "Wizytowka" prowadzi na lab.cichocki.co.uk', true);
   }
   await b.close();
+  if (bad) process.exitCode=1;
   console.log(bad ? 'NIEPOWODZENIA: ' + bad : 'wszystko przeszlo');
 })().catch((e) => { console.log('FAIL', e.message); process.exit(1); });

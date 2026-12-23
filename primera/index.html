@@ -19,20 +19,59 @@
   #b-kier { right: calc(12px + env(safe-area-inset-right)); bottom: calc(60px + env(safe-area-inset-bottom)); }
   #b-wiz, .gotowe:not(.kier) #b-kier, .kier #b-wroc { display: inline-flex; }
   .kier #b-wiz, .kier #cap { display: none; }
+  .lighting #lighting { display: flex; }
+  #lighting { display: none; position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
+    gap: 1px; border-radius: 7px; background: #474b51; box-shadow: 0 1px 4px #0002; }
+  #lighting .b { position: static; display: flex; justify-content: center; gap: 8px; padding: 0 12px; font-size: 14px; }
+  #lighting svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+  #lighting #b-lights { border-radius: 6px 0 0 6px; min-width: 133px; }
+  #lighting #b-night { border-radius: 0 6px 6px 0; }
+  #b-lights:not([data-mode="1"]) .parking, #b-lights[data-mode="1"] .beam { display: none; }
+  #b-lights:not([data-mode="0"]) .off { display: none; }
+  #b-lights[data-mode="0"] .rays { opacity: .45; }
+  #b-lights:not([data-mode="0"]) { color: #fff0ce; background: #423a2e; }
+  #b-night[aria-pressed="true"] { color: #ebf3ff; background: #304c70; }
+  .night #cap { color: #bac5d5; }
+  .b:hover { filter: brightness(1.2); }
+  @media (max-width: 410px) {
+    #lighting .b, #b-wroc { padding: 0 9px; font-size: 13px; gap: 5px; }
+    #lighting #b-lights { min-width: 115px; }
+  }
+  @media (max-width: 355px) {
+    #b-night span { display: none; }
+    #lighting #b-night { min-width: 44px; }
+    #b-wroc { left: 6px; }
+    #lighting { right: 6px; }
+  }
   #fade { position: fixed; inset: 0; background: #0b0c0d; opacity: 0; pointer-events: none; transition: opacity .18s; }
   #fade.on { opacity: 1; }
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Nissan Primera P10 – wersja E3"></canvas>
+<canvas id="c" aria-label="Nissan Primera P10 – wersja E4"></canvas>
 <div id="fade"></div>
 <a class="b" id="b-wiz" href="https://lab.cichocki.co.uk/">← Lab</a>
 <button class="b" id="b-wroc" type="button">← Na zewnątrz</button>
 <button class="b" id="b-kier" type="button">Miejsce kierowcy</button>
+<div id="lighting" role="group" aria-label="Oświetlenie">
+  <button class="b" id="b-lights" type="button" data-mode="0" title="Przełącz światła">
+    <svg viewBox="0 0 28 24" aria-hidden="true">
+      <path class="beam" d="M14 4Q10 12 14 20C30 20 30 4 14 4Z"/>
+      <path class="beam rays" d="M9 6 2 9M9 11 2 14M9 16 2 19"/>
+      <path class="off" d="M6 2 24 22"/>
+      <path class="parking" d="M12 6v12C4 18 4 6 12 6ZM16 6v12C24 18 24 6 16 6ZM4 8 1 6M3 12H1M4 16 1 18M24 8 27 6M25 12H27M24 16 27 18"/>
+    </svg>
+    <span>Wyłączone</span>
+  </button>
+  <button class="b" id="b-night" type="button" aria-pressed="false" aria-label="Noc" title="Przełącz dzień i noc">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg>
+    <span>Noc</span>
+  </button>
+</div>
 <div id="load">Wczytuję model…</div>
 <div id="cap"><b>Nissan Primera 2.0 D (P10), 1992</b><br>model 3D · przeciągnij, żeby obrócić</div>
-<script>window.__BUILD = "p10-E3";</script>
-<script type="module" src="viewer.js?v=p10-E3"></script>
+<script>window.__BUILD = "p10-E4";</script>
+<script type="module" src="viewer.js?v=p10-E4"></script>
 </body>
 </html>
 
