@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Primera P10 – podgląd modelu</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #b9bdc2; overflow: hidden; overscroll-behavior: none; }
+  #c { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+  #load { position: fixed; inset: 0; display: grid; place-items: center; font: 15px/1.4 system-ui, sans-serif; color: #33373b; }
+  #cap { position: fixed; left: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); font: 12px/1.35 system-ui, sans-serif; color: #3b3f44; pointer-events: none; }
+  #cap b { font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="load">Wczytuję model…</div>
+<div id="cap"><b>Nissan Primera 2.0 D (P10), 1990</b><br>podgląd roboczy modelu · przeciągnij, żeby obrócić</div>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>

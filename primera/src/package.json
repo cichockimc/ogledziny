@@ -1,0 +1,12 @@
+{
+  "name": "primera-podglad",
+  "private": true,
+  "scripts": {
+    "build": "esbuild viewer.js --bundle --format=esm --minify --outfile=../viewer.js"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.0.0",
+    "esbuild": "^0.25.0",
+    "three": "0.188.0"
+  }
+}

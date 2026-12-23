@@ -1,0 +1,175 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const q = new URLSearchParams(location.search);
+const dbg = q.has('dbg');
+const view = q.get('view') || 'fl';
+const MODEL = q.get('model') || 'primera.glb';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dbg ? 1 : 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const BG = new THREE.Color(0xb9bdc2);
+scene.background = BG;
+const pmrem = new THREE.PMREMGenerator(renderer);
+// srodowisko studyjne liczone w locie: jasny horyzont, ciemna podloga, softbox nad autem i dwa panele po bokach
+function studioEnv() {
+  const w = 512, h = 256, d = new Float32Array(w * h * 4);
+  const ss = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+  for (let j = 0; j < h; j++) {
+    const el = ((j + 0.5) / h - 0.5) * Math.PI, cy = Math.sin(el), ce = Math.cos(el);
+    for (let i = 0; i < w; i++) {
+      const az = ((i + 0.5) / w - 0.5) * 2 * Math.PI, cx = ce * Math.cos(az), cz = ce * Math.sin(az);
+      let v = cy > 0 ? 0.09 + 0.42 * Math.pow(1 - cy, 3) : 0.035 + 0.30 * Math.exp(cy * 9);
+      if (cy > 0.05) {
+        const px = cx / cy, pz = cz / cy;
+        v += 5.5 * (1 - ss(2.0, 3.0, Math.abs(px))) * (1 - ss(0.45, 0.85, Math.abs(pz)));
+      }
+      if (Math.abs(cz) > 0.05) {
+        const t = 4.5 / Math.abs(cz), hx = cx * t, hy = cy * t;
+        v += 1.3 * (1 - ss(4.0, 6.5, Math.abs(hx))) * ss(0.5, 1.0, hy) * (1 - ss(2.2, 3.4, hy));
+      }
+      const k = (j * w + i) * 4;
+      d[k] = v * 1.0; d[k + 1] = v * 1.0; d[k + 2] = v * 1.03; d[k + 3] = 1;
+    }
+  }
+  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.LinearSRGBColorSpace;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+scene.environment = q.has('room') ? pmrem.fromScene(new RoomEnvironment(), 0.03).texture : pmrem.fromEquirectangular(studioEnv()).texture;
+scene.environmentIntensity = 1.0;
+
+const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+sun.position.set(-3, 6, 4);
+scene.add(sun);
+
+// podloga: gradient + miekki cien pod autem
+function radialTex(stops, size = 256) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (const [o, c] of stops) gr.addColorStop(o, c);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(14, 64),
+  new THREE.MeshBasicMaterial({ map: radialTex([[0, '#8f9499'], [0.35, '#a3a8ad'], [1, '#b9bdc2']]), toneMapped: false })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.002;
+scene.add(floor);
+const shadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(1, 1),
+  new THREE.MeshBasicMaterial({
+    map: radialTex([[0, 'rgba(0,0,0,0.78)'], [0.55, 'rgba(0,0,0,0.55)'], [0.8, 'rgba(0,0,0,0.18)'], [1, 'rgba(0,0,0,0)']]),
+    transparent: true, depthWrite: false, toneMapped: false,
+  })
+);
+shadow.rotation.x = -Math.PI / 2;
+shadow.scale.set(5.3, 2.5, 1);
+shadow.position.y = 0.001;
+scene.add(shadow);
+
+const persp = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
+let camera = persp;
+const controls = new OrbitControls(persp, canvas);
+controls.target.set(0, 0.62, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.enablePan = false;
+controls.minDistance = 3.2;
+controls.maxDistance = 22;
+controls.maxPolarAngle = Math.PI / 2 - 0.03;
+controls.autoRotate = !dbg && !q.has('still');
+controls.autoRotateSpeed = 0.7;
+canvas.addEventListener('pointerdown', () => { controls.autoRotate = false; }, { passive: true });
+
+// auto: przod w strone -X, +Z = lewa strona auta
+const VIEWS = {
+  fl: [-5.6, 1.75, 5.0], fr: [-5.6, 1.75, -5.0], rl: [5.8, 1.9, 4.8], rr: [5.8, 1.9, -4.8],
+  side: [0, 0.9, 9.5], side2: [0, 0.9, -9.5], front: [-9, 0.85, 0], rear: [9, 0.85, 0], top: [0, 12, 0.001],
+  low: [-4.6, 0.55, 3.2], hi: [-4.5, 4.2, 4.6], plate: [-2.9, 0.42, 0.25], plateR: [2.95, 0.78, 0.3],
+  wheel: [-1.75, 0.45, 2.2],
+};
+function fitDist() {
+  // odleglosc, przy ktorej auto (ok. 5.4 m po przekatnej) miesci sie na szerokosc ekranu
+  const a = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
+  const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(persp.fov) / 2) * a);
+  return Math.max(7.6, 2.5 / Math.tan(hf / 2));
+}
+function setView(name) {
+  const v = VIEWS[name] || VIEWS.fl;
+  persp.position.set(v[0], v[1], v[2]);
+  if (name === 'plate') controls.target.set(-2.2, 0.39, 0);
+  else if (name === 'plateR') controls.target.set(2.15, 0.75, 0);
+  else if (name === 'wheel') controls.target.set(-1.34, 0.3, 0.8);
+  else {
+    controls.target.set(0, 0.62, 0);
+    if (!q.has('ortho')) {
+      const dir = persp.position.clone().sub(controls.target).normalize();
+      persp.position.copy(controls.target).addScaledVector(dir, fitDist());
+    }
+  }
+  controls.update();
+}
+let ortho = null;
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  persp.aspect = w / h;
+  // na waskim ekranie w pionie auto musi sie miescic na szerokosc
+  persp.fov = w / h < 1 ? 42 : 30;
+  persp.updateProjectionMatrix();
+  if (q.has('ortho')) {
+    const half = 2.6, a = w / h;
+    ortho = new THREE.OrthographicCamera(-half, half, half / a, -half / a, 0.1, 60);
+    ortho.position.copy(persp.position);
+    ortho.lookAt(q.get('view') === 'top' ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(0, 0.7, 0));
+    camera = ortho;
+  }
+}
+window.addEventListener('resize', resize);
+resize();
+setView(view);
+resize();
+
+const info = document.getElementById('load');
+new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
+  let tris = 0;
+  g.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+    const m = o.material;
+    if (m.name === 'szyba') { m.transparent = true; m.depthWrite = false; m.envMapIntensity = 1.0; o.renderOrder = 2; }
+    if (m.name === 'lakier') { m.envMapIntensity = 1.15; }
+    if (m.map) m.map.anisotropy = 8;
+  });
+  scene.add(g.scene);
+  if (info) info.remove();
+  window.__tris = tris;
+  if (dbg) { renderer.render(scene, camera); window.done = { tris }; } else loop();
+}, undefined, (e) => { if (info) info.textContent = 'Nie udało się wczytać modelu.'; window.done = { err: String(e) }; });
+
+function loop() {
+  requestAnimationFrame(loop);
+  controls.update();
+  renderer.render(scene, camera);
+}
+window.__render = (name) => { setView(name); resize(); renderer.render(scene, camera); };
