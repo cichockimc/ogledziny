@@ -41,7 +41,7 @@ Surowe wyniki są w `pomiary/`. Ograniczenia tego sprawdzenia:
   z podłożem (rzut z boku).
 - Rozstaw osi jest katalogowy (2550 mm); z rysunku wychodzi 2563 mm.
 - Wnętrze jest poglądowe: układ deski według zdjęć P10, wymiary i opisy zegarów nie są mierzone.
-- Wzór kołpaków jest umowny, rysunek go nie pokazuje.
+- Bazowy GLB ma umowne kołpaki. Na stronie zastępuje je wariant ze zdjęcia LX.
 - Strona była sprawdzana w Chrome na komputerze i w oknie o rozmiarze telefonu, nie na fizycznym telefonie.
 
 ## Pliki
@@ -85,3 +85,5 @@ Kształt oznaczenia 2.0 D jest przybliżony. Test wizualny po przebudowie powini
 narożniki, lampy na wprost i przejście między widokiem kierowcy a obrotem samochodu.
 
 `src/studio.js` generuje liniową panoramę HDR z panelami rozpraszającymi. `src/ground.js` tworzy podłoże oraz cienie pod nadwoziem i oponami. Materiały lakieru i tworzyw są w `src/coatings.js`. Parametr `?room` nadal pozwala porównać odbicia.
+
+`src/wheels.js` i `src/tyre.js` tworzą komplet kół. Punktem odniesienia dla 12 otworów kołpaka jest zdjęcie nr 16 sedana LX. Nie ma potwierdzenia wzoru dla tego konkretnego diesla.
