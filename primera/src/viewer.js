@@ -1,3 +1,8 @@
+import { consolePanel } from './console.js';
+import { cabin } from './cabin.js';
+import { seats } from './seats.js';
+import { dash } from './dash.js';
+import { mirrors } from './mirrors.js';
 import { body } from './body.js';
 import { doors } from './doors.js';
 import { glazing } from './glass.js';
@@ -87,14 +92,15 @@ function setView(name) {
 }
 // ---- widok z fotela kierowcy: kamera stoi w miejscu oczu, przeciaganie obraca glowe, szczypanie / kolko zmienia zblizenie
 const EYE = new THREE.Vector3(0.13, 1.14, 0.36);
-const drv = { on: false, yaw: 0, pitch: -0.13, zoom: 1 };
+let driverMirrors, lastDriverPose;
+const drv = { on: false, yaw: 0, pitch: -0.31, zoom: 1 };
 let outside = null;                 // zapamietana kamera zewnetrzna
 const clamp = THREE.MathUtils.clamp;
 function drvFov() {
-  // szerokosc pola widzenia ok. 84 st. w poziomie, ale w pionowym telefonie nie wiecej niz 88 st. w pionie
+  // szerokosc pola widzenia ok. 91 st. w poziomie, ale w pionowym telefonie nie wiecej niz 88 st. w pionie
   const a = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
-  const v = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(84) / 2) / a);
-  return clamp(THREE.MathUtils.radToDeg(v), 40, 88) / drv.zoom;
+  const v = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(91) / 2) / a);
+  return clamp(THREE.MathUtils.radToDeg(v), 61, 88) / drv.zoom;
 }
 function drvApply() {
   persp.fov = drvFov();
@@ -106,12 +112,14 @@ function drvApply() {
 function setDriver(on) {
   if (on === drv.on) return;
   drv.on = on;
+  lastDriverPose = null;
+  driverMirrors?.(on);
   document.body.classList.toggle('kier', on);
   controls.enabled = !on;
   if (on) {
     controls.autoRotate = false;
     outside = { p: persp.position.clone(), t: controls.target.clone() };
-    Object.assign(drv, { yaw: 0, pitch: -0.13, zoom: 1 });
+    Object.assign(drv, { yaw: 0, pitch: -0.31, zoom: 1 });
     persp.near = 0.03;
     drvApply();
   } else {
@@ -163,6 +171,7 @@ window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drv.on) le
 
 let ortho = null;
 function resize() {
+  lastDriverPose = null;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
   persp.aspect = w / h;
@@ -202,6 +211,10 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     wheels(car);
     body(car);
     doors(car);
+    seats(car);
+    dash(car);
+    consolePanel(car);
+    cabin(car);
   }
   let tris = 0;
   g.scene.traverse((o) => {
@@ -220,6 +233,7 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     glazing(car);
   }
   scene.add(g.scene);
+  if (!sil && car.getObjectByName('lusterko_wew')) driverMirrors=mirrors(renderer,scene,car,EYE);
   if (info) info.remove();
   window.__tris = tris;
   document.body.classList.add('gotowe');
@@ -232,7 +246,13 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
 
 function loop() {
   requestAnimationFrame(loop);
-  if (drv.on) drvApply(); else controls.update();
+  if (drv.on) {
+    // Nothing in the parked cabin animates unless the user looks around.
+    if (lastDriverPose && drv.yaw===lastDriverPose.yaw &&
+        drv.pitch===lastDriverPose.pitch && drv.zoom===lastDriverPose.zoom) return;
+    drvApply();
+    lastDriverPose={yaw:drv.yaw,pitch:drv.pitch,zoom:drv.zoom};
+  } else controls.update();
   renderer.render(scene, camera);
 }
 window.__drv = drv;
