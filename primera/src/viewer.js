@@ -1,3 +1,4 @@
+import { wheels } from './wheels.js';
 import { studio } from './studio.js';
 import { ground } from './ground.js';
 import { coatings } from './coatings.js';
@@ -195,6 +196,7 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     front(car);
     rear(car);
     finish(car);
+    wheels(car);
   }
   let tris = 0;
   g.scene.traverse((o) => {
