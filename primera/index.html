@@ -12,13 +12,26 @@
   #load { position: fixed; inset: 0; display: grid; place-items: center; font: 15px/1.4 system-ui, sans-serif; color: #33373b; }
   #cap { position: fixed; left: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); font: 12px/1.35 system-ui, sans-serif; color: #3b3f44; pointer-events: none; }
   #cap b { font-weight: 600; }
+  .b { position: fixed; display: none; align-items: center; min-height: 44px; padding: 0 16px; box-sizing: border-box; border: 0; border-radius: 6px;
+       background: #26292d; color: #fff; font: 600 15px/1 system-ui, sans-serif; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .b:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  #b-gra, #b-wroc { left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); }
+  #b-kier { right: calc(12px + env(safe-area-inset-right)); bottom: calc(60px + env(safe-area-inset-bottom)); }
+  #b-gra, .gotowe:not(.kier) #b-kier, .kier #b-wroc { display: inline-flex; }
+  .kier #b-gra, .kier #cap { display: none; }
+  #fade { position: fixed; inset: 0; background: #0b0c0d; opacity: 0; pointer-events: none; transition: opacity .18s; }
+  #fade.on { opacity: 1; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="fade"></div>
+<a class="b" id="b-gra" href="../">← Do gry</a>
+<button class="b" id="b-wroc" type="button">← Na zewnątrz</button>
+<button class="b" id="b-kier" type="button">Miejsce kierowcy</button>
 <div id="load">Wczytuję model…</div>
 <div id="cap"><b>Nissan Primera 2.0 D (P10), 1992</b><br>podgląd roboczy modelu · przeciągnij, żeby obrócić</div>
-<script>window.__BUILD = "202612230637";</script>
-<script type="module" src="viewer.js?v=202612230637"></script>
+<script>window.__BUILD = "202612230642";</script>
+<script type="module" src="viewer.js?v=202612230642"></script>
 </body>
 </html>

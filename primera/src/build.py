@@ -1,4 +1,4 @@
-"""Nissan Primera P10 sedan (1990) - parametryczny model budowany w Blenderze (bpy).
+"""Nissan Primera P10 sedan (1992) - parametryczny model budowany w Blenderze (bpy).
 
 Uklad: x = odleglosc od czubka przedniego zderzaka (0 .. 4.40 m), y = w bok (+y = prawa strona auta),
 z = w gore, z = 0 to podloze. Przy eksporcie auto jest centrowane w x.
@@ -549,6 +549,10 @@ def init_materials():
     MATS['under'] = make_mat('podwozie', (0.01, 0.01, 0.01), rough=1.0, spec=0.05)
     MATS['grille'] = make_mat('atrapa', (0.008, 0.008, 0.009), rough=0.7, spec=0.12)
     MATS['interior'] = make_mat('wnetrze', (0.040, 0.040, 0.044), rough=0.92, spec=0.2)
+    MATS['headliner'] = make_mat('podsufitka', (0.30, 0.30, 0.31), rough=0.95, spec=0.1)
+    MATS['dash'] = make_mat('deska', (0.036, 0.036, 0.038), rough=0.80, spec=0.22)
+    MATS['dash2'] = make_mat('deska_dol', (0.058, 0.058, 0.061), rough=0.88, spec=0.18)
+    MATS['door'] = make_mat('boczek', (0.078, 0.078, 0.082), rough=0.94, spec=0.15)
     MATS['chrome'] = make_mat('chrom', (0.9, 0.9, 0.9), metallic=1.0, rough=0.08)
     MATS['tyre'] = make_mat('opona', (0.014, 0.014, 0.014), rough=0.86, spec=0.25)
     MATS['hubcap'] = make_mat('kolpak', (0.60, 0.61, 0.62), metallic=0.85, rough=0.36)
@@ -741,7 +745,7 @@ def build_body():
 
     body = add_shell('nadwozie', Vg, False, mfn)
     Vin = V - n * 0.022
-    add_shell('wnetrze_skorupa', Vin, True, lambda i, j: 'interior',
+    add_shell('wnetrze_skorupa', Vin, True, lambda i, j: 'headliner' if j >= J_BT else 'interior',
               skip_fn=lambda i, j, m: mfn(i, j) == 'glass' or xs[i] < 0.95 or xs[i + 1] > 4.05)
     return body, xs, V, n, mfn
 
@@ -1167,29 +1171,193 @@ def build_details():
             rot=(0, math.radians(-4), math.radians(ang)))
 
 
-def build_interior():
-    box('deska', (1.50, 0, 0.80), (0.42, 1.38, 0.30), 'interior', bevel=0.06, seg=4)
+def grid_mesh(name, rows, mat, toward):
+    """Powierzchnia z siatki punktow rows[i][k]; normalne w strone punktu toward."""
+    bm = bmesh.new()
+    vs = [[bm.verts.new(tuple(map(float, q))) for q in r] for r in rows]
+    t = np.array(toward, float)
+    for i in range(len(vs) - 1):
+        for k in range(len(vs[0]) - 1):
+            q = [vs[i][k], vs[i][k + 1], vs[i + 1][k + 1], vs[i + 1][k]]
+            co = [np.array(v.co) for v in q]
+            f = bm.faces.new([q[m] for m in _oriented(co, t - sum(co) / 4)])
+            f.smooth = True
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(MATS[mat])
+    me.set_sharp_from_angle(angle=math.radians(42))
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
+
+def tex_quad(name, cen, right, up, w, h, path):
+    """Prostokat z tekstura (zegary, radio). Normalna = right x up."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bs = nt.nodes["Principled BSDF"]
+    bs.inputs["Roughness"].default_value = 0.6
+    bs.inputs["Specular IOR Level"].default_value = 0.15
+    ti = nt.nodes.new('ShaderNodeTexImage')
+    ti.image = bpy.data.images.load(os.path.abspath(path))
+    nt.links.new(ti.outputs['Color'], bs.inputs['Base Color'])
+    m.use_backface_culling = True
+    cen, right, up = (np.array(q, float) for q in (cen, right, up))
+    right /= np.linalg.norm(right)
+    up /= np.linalg.norm(up)
+    bm = bmesh.new()
+    uvs = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    f = bm.faces.new([bm.verts.new(tuple(cen + right * w * (u - .5) + up * h * (v - .5))) for u, v in uvs])
+    uv = bm.loops.layers.uv.new('UVMap')
+    for lp, c in zip(f.loops, uvs):
+        lp[uv].uv = c
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(m)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+
+
+def vent(name, x, y, z, w, h, yaw=0.0):
+    """Kratka nawiewu: ciemna wneka i poziome lamelki."""
+    r = (0, 0, math.radians(yaw))
+    box(name + '_rama', (x - 0.004, y, z), (0.020, w + 0.016, h + 0.016), 'dash2', bevel=0.005, rot=r)
+    box(name + '_dno', (x + 0.0075, y, z), (0.002, w, h), 'gap', rot=r)
+    n = 5
+    for k in range(n):
+        box('%s_%d' % (name, k), (x + 0.011, y, z - h / 2 + h * (k + .5) / n), (0.012, w, 0.0035), 'dash2',
+            rot=(0, math.radians(18), math.radians(yaw)))
+
+
+def build_interior(tex_dir):
+    """Wnetrze pogladowe: uklad wg zdjec deski P10, wymiary nie sa mierzone z rysunku."""
+    DY = -0.36                                          # os kierowcy (kierownica po lewej)
+    # --- deska: przekroj ciagniety w poprzek auta, przednia krawedz wzdluz szyby
+    rows = []
+    for y in np.linspace(-0.735, 0.735, 43):
+        xf = 1.187 + 0.105 * (abs(y) / 0.735) ** 2
+        hood = 1 - sstep(0.19, 0.27, abs(y - DY))       # daszek nad zegarami
+        end = 0.035 * sstep(0.62, 0.735, abs(y))
+        rows.append([(xf, y, 0.922 - end), (1.46, y, 0.925 - end + 0.022 * hood), (1.60, y, 0.922 - end + 0.066 * hood),
+                     (1.665 + 0.012 * hood, y, 0.908 - end + 0.080 * hood), (1.690 + 0.004 * hood, y, 0.888 - end + 0.092 * hood),
+                     (1.692 - 0.055 * hood, y, 0.868 - end + 0.102 * hood), (1.690 - 0.075 * hood, y, 0.80),
+                     (1.688 - 0.03 * hood, y, 0.752), (1.676, y, 0.70), (1.640, y, 0.60), (1.560, y, 0.535), (1.40, y, 0.52)])
+    grid_mesh('deska', [r[:8] for r in rows], 'dash', (2.6, 0, 1.6))
+    grid_mesh('deska_dol', [r[7:] for r in rows], 'dash2', (2.6, 0, 0.55))
+    # zegary pod daszkiem
+    tilt = math.radians(14)
+    tex_quad('zegary', (1.640, DY, 0.884), (0, 1, 0), (-math.sin(tilt), 0, math.cos(tilt)), 0.345, 0.115,
+             os.path.join(tex_dir, 'zegary.png'))
+    # schowek pasazera i kratki
+    box('schowek', (1.672, 0.43, 0.665), (0.022, 0.40, 0.125), 'dash2', bevel=0.008, rot=(0, math.radians(14), 0))
+    box('schowek_klamka', (1.688, 0.43, 0.708), (0.012, 0.07, 0.018), 'dash', bevel=0.004)
+    vent('kratka_L', 1.694, -0.655, 0.815, 0.085, 0.070)
+    vent('kratka_P', 1.694, 0.655, 0.815, 0.085, 0.070)
+    box('przelaczniki_L', (1.690, -0.655, 0.735), (0.012, 0.085, 0.045), 'dash', bevel=0.004)
+    # konsola srodkowa obrocona ku kierowcy
+    yaw = -9.0
+    ca, sa = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    CX, CY = 1.713, 0.015
+
+    def con(d, y):                                      # punkt na plycie konsoli: d w strone kabiny, y w poprzek
+        return CX + d * ca - y * sa, CY + d * sa + y * ca
+
+    x, y = con(-0.035, 0)
+    box('konsola', (x, y, 0.725), (0.100, 0.275, 0.345), 'dash', bevel=0.014, rot=(0, 0, math.radians(yaw)))
+    for k, yy in enumerate((-0.064, 0.064)):
+        x, y = con(0.012, yy)
+        vent('kratka_S%d' % k, x, y, 0.852, 0.108, 0.058, yaw)
+    x, y = con(0.0165, 0)
+    tex_quad('radio', (x, y, 0.704), (-sa, ca, 0), (0, 0, 1), 0.240, 0.200, os.path.join(tex_dir, 'konsola.png'))
+    # tunel, mieszek, dzwignia zmiany biegow, reczny
+    box('tunel', (2.35, 0, 0.31), (1.85, 0.20, 0.20), 'dash2', bevel=0.03)
+    box('tunel_przod', (1.80, 0, 0.43), (0.42, 0.21, 0.20), 'dash2', bevel=0.03, rot=(0, math.radians(9), 0))
+    bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=0.062, radius2=0.016, depth=0.085, location=(1.905, 0, 0.555))
+    o = bpy.context.object
+    o.name = 'mieszek'
+    o.data.materials.append(MATS['trim'])
+    for q in o.data.polygons:
+        q.use_smooth = True
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.0065, depth=0.13, location=(1.915, 0, 0.635),
+                                        rotation=(0, math.radians(8), 0))
+    bpy.context.object.name = 'dzwignia'
+    bpy.context.object.data.materials.append(MATS['trim'])
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.025, location=(1.925, 0, 0.705))
+    o = bpy.context.object
+    o.name = 'galka'
+    o.scale = (1, 1, 1.25)
+    o.data.materials.append(MATS['dash'])
+    for q in o.data.polygons:
+        q.use_smooth = True
+    box('reczny', (2.27, 0.02, 0.455), (0.24, 0.028, 0.030), 'trim', bevel=0.010, rot=(0, math.radians(8), 0))
+    # sciana grodziowa i pedaly
+    box('grodz', (1.30, 0, 0.52), (0.03, 1.40, 0.76), 'interior')
+    for nm, yy, w in (('sprzeglo', -0.47, 0.055), ('hamulec', -0.35, 0.065), ('gaz', -0.235, 0.045)):
+        box('pedal_' + nm, (1.47, yy, 0.36), (0.012, w, 0.060 if nm != 'gaz' else 0.13), 'trim', bevel=0.004,
+            rot=(0, math.radians(-28), 0))
+    # boczki drzwi: panel, podlokietnik, klamka, korbka
+    for s in (1, -1):
+        sd = 'P' if s > 0 else 'L'
+        for nm, x0, x1 in (('przod', 1.60, 2.39), ('tyl', 2.47, 3.02)):
+            xm, ln = 0.5 * (x0 + x1), x1 - x0
+            box('boczek_%s_%s' % (nm, sd), (xm, s * 0.728, 0.590), (ln, 0.030, 0.545), 'door', bevel=0.010)
+            box('boczek_gora_%s_%s' % (nm, sd), (xm, s * 0.722, 0.850), (ln, 0.050, 0.050), 'dash', bevel=0.014)
+            box('podlokietnik_%s_%s' % (nm, sd), (xm + 0.05, s * 0.690, 0.625), (ln * 0.55, 0.060, 0.050), 'dash', bevel=0.016)
+            box('klamka_wew_%s_%s' % (nm, sd), (x0 + 0.10, s * 0.708, 0.745), (0.095, 0.016, 0.045), 'trim', bevel=0.006)
+            disc('korbka_os_%s_%s' % (nm, sd), (x0 + 0.17, s * 0.704, 0.540), 0.022, 0.030, 'trim', (math.pi / 2, 0, 0))
+            box('korbka_%s_%s' % (nm, sd), (x0 + 0.215, s * 0.690, 0.545), (0.110, 0.010, 0.018), 'trim', bevel=0.004)
+    # lusterko wewnetrzne i oslony przeciwsloneczne
+    box('lusterko_wew', (1.800, 0, 1.232), (0.030, 0.235, 0.062), 'trim', bevel=0.012, rot=(0, math.radians(6), 0))
+    box('lusterko_wew_szklo', (1.8165, 0, 1.230), (0.002, 0.218, 0.048), 'mirror', rot=(0, math.radians(6), 0))
+    box('lusterko_wew_noga', (1.785, 0, 1.268), (0.016, 0.022, 0.05), 'trim')
+    for s in (1, -1):
+        box('oslona_' + ('P' if s > 0 else 'L'), (1.935, s * 0.31, 1.292), (0.15, 0.36, 0.014), 'headliner', bevel=0.006,
+            rot=(0, math.radians(-13), 0))
     box('polka_tyl', (3.66, 0, 0.965), (0.40, 1.16, 0.03), 'interior', bevel=0.01)
-    box('tunel', (2.4, 0, 0.30), (1.9, 0.18, 0.16), 'interior', bevel=0.03)
     for s in (1, -1):
         sd = 'P' if s > 0 else 'L'
         box('fotel_siedzisko_' + sd, (2.13, s * 0.36, 0.42), (0.50, 0.50, 0.14), 'seat', bevel=0.05, seg=4)
         box('fotel_oparcie_' + sd, (2.45, s * 0.36, 0.74), (0.13, 0.48, 0.60), 'seat', bevel=0.05,
-            rot=(0, math.radians(-17), 0), seg=4)
+            rot=(0, math.radians(17), 0), seg=4)
         box('fotel_zaglowek_' + sd, (2.56, s * 0.36, 1.10), (0.09, 0.26, 0.17), 'seat', bevel=0.035,
-            rot=(0, math.radians(-12), 0), seg=4)
+            rot=(0, math.radians(12), 0), seg=4)
         box('kanapa_zaglowek_' + sd, (3.50, s * 0.36, 1.05), (0.08, 0.25, 0.13), 'seat', bevel=0.03, seg=4)
     box('kanapa_siedzisko', (3.08, 0, 0.44), (0.50, 1.26, 0.15), 'seat', bevel=0.05, seg=4)
-    box('kanapa_oparcie', (3.40, 0, 0.75), (0.13, 1.26, 0.56), 'seat', bevel=0.05, rot=(0, math.radians(-22), 0), seg=4)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.185, minor_radius=0.016, major_segments=36, minor_segments=8,
-                                     location=(1.80, -0.36, 0.935), rotation=(0, math.radians(68), 0))
+    box('kanapa_oparcie', (3.40, 0, 0.75), (0.13, 1.26, 0.56), 'seat', bevel=0.05, rot=(0, math.radians(22), 0), seg=4)
+    # --- kierownica: wieniec, trapezowa poduszka, dwa ramiona opadajace ku dolowi, manetki
+    WC = np.array([1.835, DY, 0.862])
+    n = np.array([math.sin(math.radians(68)), 0, math.cos(math.radians(68))])   # os kolumny, w strone kierowcy
+    up = np.array([-n[2], 0, n[0]])
+    rt = np.array([0.0, 1.0, 0.0])
+
+    def W(a, b, c=0.0):
+        return WC + rt * a + up * b + n * c
+
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.187, minor_radius=0.0145, major_segments=64, minor_segments=14,
+                                     location=tuple(WC), rotation=(0, math.radians(68), 0))
     o = bpy.context.object
     o.name = 'kierownica'
-    o.data.materials.append(MATS['interior'])
-    for p in o.data.polygons:
-        p.use_smooth = True
-    box('kierownica_srodek', (1.805, -0.36, 0.935), (0.05, 0.30, 0.05), 'interior', bevel=0.015,
-        rot=(0, math.radians(-22), 0))
+    o.data.materials.append(MATS['trim'])
+    for q in o.data.polygons:
+        q.use_smooth = True
+    # obrys poduszki z ramionami (polowa prawa), od gory do dolu
+    prof = [(0.046, 0.055, 0.053), (0.024, 0.075, 0.120), (0.000, 0.090, 0.184), (-0.028, 0.100, 0.184),
+            (-0.052, 0.104, 0.172), (-0.072, 0.100, 0.115), (-0.088, 0.070, 0.070)]
+    rows = []
+    for b, a_pad, a_arm in prof:
+        r = []
+        for a in (-a_arm, -a_pad, -0.6 * a_pad, 0, 0.6 * a_pad, a_pad, a_arm):
+            r.append(W(a, b, (-0.004 if abs(a) > a_pad * 1.001 else 0.016 if abs(a) > 0.9 * a_pad else 0.030) - 0.020))
+        rows.append(r)
+    grid_mesh('kierownica_poduszka', rows, 'dash', WC + n * 1.0)
+    disc('kierownica_znak', tuple(W(0, -0.008, 0.0105)), 0.016, 0.003, 'steel', (0, math.radians(68), 0))
+    box('kolumna', tuple(WC - n * 0.13), (0.075, 0.085, 0.20), 'dash', bevel=0.018, rot=(0, math.radians(68), 0))
+    for s in (1, -1):
+        box('manetka_' + ('P' if s > 0 else 'L'), tuple(W(s * 0.125, 0.020, -0.052)), (0.016, 0.150, 0.018), 'trim',
+            bevel=0.006, rot=(s * math.radians(9), 0, 0))
 
 
 # ---------------------------------------------------------------- tablice
@@ -1247,7 +1415,7 @@ def main(out_path):
     place_wheels()
     build_details()
     build_rear_details()
-    build_interior()
+    build_interior(os.path.dirname(os.path.abspath(out_path)))
     build_plates(os.path.dirname(os.path.abspath(out_path)))
     tris = 0
     for o in bpy.data.objects:

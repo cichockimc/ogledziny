@@ -9,6 +9,9 @@ Bryła jest zbudowana od zera kodem, bez gotowego modelu. Wymiary główne są k
 (4400 × 1700 × 1390 mm, rozstaw osi 2550, rozstaw kół 1470/1460), a linie nadwozia odczytane
 z czterorzutowego rysunku wymiarowego. Znaczki nie mają logo ani napisów.
 
+Przycisk „Miejsce kierowcy” (albo adres z `#kierowca`) przenosi do środka; wraca się przyciskiem
+„Na zewnątrz”, klawiszem Esc albo cofnięciem w przeglądarce. „Do gry” prowadzi do gry w katalogu głównym.
+
 ## Co zostało sprawdzone
 
 Model był porównywany z rysunkiem po każdym etapie pracy. Kryterium: średnio do 8 mm i 95% punktów
@@ -16,10 +19,10 @@ do 20 mm dla obrysów, do 15 mm dla pojedynczych linii.
 
 | Obrys | średnio | 95% punktów | najwięcej |
 |---|---|---|---|
-| z boku | 4,4 mm | 12 mm | 39 mm |
+| z boku | 4,5 mm | 12 mm | 39 mm |
 | z góry | 5,8 mm | 16 mm | 38 mm |
-| z przodu | 4,6 mm | 13 mm | 20 mm |
-| z tyłu | 5,7 mm | 16 mm | 28 mm |
+| z przodu | 4,5 mm | 12 mm | 20 mm |
+| z tyłu | 5,6 mm | 16 mm | 28 mm |
 
 | Linie i detale | pozycji | średnio | najwięcej |
 |---|---|---|---|
@@ -37,6 +40,7 @@ Surowe wyniki są w `pomiary/`. Ograniczenia tego sprawdzenia:
 - Największe odchyłki obrysów wypadają na lusterkach (rzuty z góry, przodu i tyłu) i przy styku opon
   z podłożem (rzut z boku).
 - Rozstaw osi jest katalogowy (2550 mm); z rysunku wychodzi 2563 mm.
+- Wnętrze jest poglądowe: układ deski według zdjęć P10, wymiary i opisy zegarów nie są mierzone.
 - Wzór kołpaków jest umowny, rysunek go nie pokazuje.
 - Strona była sprawdzana w Chrome na komputerze i w oknie o rozmiarze telefonu, nie na fizycznym telefonie.
 
@@ -45,8 +49,9 @@ Surowe wyniki są w `pomiary/`. Ograniczenia tego sprawdzenia:
 - `index.html`, `viewer.js`, `primera.glb` – gotowa strona (three.js w paczce, model z kompresją Meshopt)
 - `src/build.py` – generator modelu (Blender jako moduł Pythona, `pip install bpy`)
 - `src/plate.py` – tekstura tablicy rejestracyjnej (cairo)
+- `src/deska.py` – tekstury zegarów i konsoli (cairo)
 - `src/viewer.js`, `src/index.dev.html` – źródło strony
-- `src/shot.cjs` – zrzuty kontrolne w headless Chrome
+- `src/shot.cjs` – zrzuty kontrolne w headless Chrome, `src/klik.cjs` – test przycisków
 - `src/measure.py`, `src/overlay.py`, `src/probe.py`, `src/table5.py`…`table8.py`, `src/check_grid.py` –
   pomiary względem rysunku. Wymagają pliku `ref/rysunek.jpg`, którego nie ma w repozytorium
   (rysunek nie jest mój).
@@ -58,6 +63,7 @@ Surowe wyniki są w `pomiary/`. Ograniczenia tego sprawdzenia:
 cd src
 pip install bpy scipy cairocffi pillow
 python3 plate.py out
+python3 deska.py out
 python3 build.py out/primera_raw.glb
 npm install
 npx esbuild viewer.js --bundle --format=esm --minify --outfile=../viewer.js

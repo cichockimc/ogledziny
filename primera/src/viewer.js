@@ -143,6 +143,82 @@ function setView(name) {
   }
   controls.update();
 }
+// ---- widok z fotela kierowcy: kamera stoi w miejscu oczu, przeciaganie obraca glowe, szczypanie / kolko zmienia zblizenie
+const EYE = new THREE.Vector3(0.13, 1.14, 0.36);
+const drv = { on: false, yaw: 0, pitch: -0.13, zoom: 1 };
+let outside = null;                 // zapamietana kamera zewnetrzna
+const clamp = THREE.MathUtils.clamp;
+function drvFov() {
+  // szerokosc pola widzenia ok. 84 st. w poziomie, ale w pionowym telefonie nie wiecej niz 88 st. w pionie
+  const a = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
+  const v = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(84) / 2) / a);
+  return clamp(THREE.MathUtils.radToDeg(v), 40, 88) / drv.zoom;
+}
+function drvApply() {
+  persp.fov = drvFov();
+  persp.updateProjectionMatrix();
+  persp.position.copy(EYE);
+  const c = Math.cos(drv.pitch);
+  persp.lookAt(EYE.x - Math.cos(drv.yaw) * c, EYE.y + Math.sin(drv.pitch), EYE.z - Math.sin(drv.yaw) * c);
+}
+function setDriver(on) {
+  if (on === drv.on) return;
+  drv.on = on;
+  document.body.classList.toggle('kier', on);
+  controls.enabled = !on;
+  if (on) {
+    controls.autoRotate = false;
+    outside = { p: persp.position.clone(), t: controls.target.clone() };
+    Object.assign(drv, { yaw: 0, pitch: -0.13, zoom: 1 });
+    persp.near = 0.03;
+    drvApply();
+  } else {
+    persp.near = 0.1;
+    if (outside) { persp.position.copy(outside.p); controls.target.copy(outside.t); }
+    resize();
+    controls.update();
+  }
+}
+const ptr = new Map();
+let pinch = 0;
+canvas.addEventListener('pointerdown', (e) => { if (drv.on) { ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture?.(e.pointerId); pinch = 0; } });
+canvas.addEventListener('pointermove', (e) => {
+  const o = ptr.get(e.pointerId);
+  if (!drv.on || !o) return;
+  if (ptr.size === 1) {
+    const k = THREE.MathUtils.degToRad(persp.fov) / canvas.clientHeight;     // obraz idzie za palcem
+    drv.yaw = clamp(drv.yaw - (e.clientX - o[0]) * k, -2.6, 2.6);
+    drv.pitch = clamp(drv.pitch + (e.clientY - o[1]) * k, -1.15, 0.7);
+  }
+  ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptr.size === 2) {
+    const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) drv.zoom = clamp(drv.zoom * d / pinch, 1, 3);
+    pinch = d;
+  }
+});
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => { ptr.delete(e.pointerId); pinch = 0; });
+canvas.addEventListener('wheel', (e) => { if (drv.on) { e.preventDefault(); drv.zoom = clamp(drv.zoom * Math.exp(-e.deltaY * 0.001), 1, 3); } }, { passive: false });
+
+// przejscie przez krotkie przyciemnienie; stan trzyma adres (#kierowca), wiec dziala tez "wstecz" w telefonie
+const fade = document.getElementById('fade');
+function route() {
+  const on = location.hash === '#kierowca';
+  if (on === drv.on) return;
+  if (!fade) { setDriver(on); return; }
+  fade.classList.add('on');
+  setTimeout(() => { setDriver(location.hash === '#kierowca'); fade.classList.remove('on'); }, 190);
+}
+window.addEventListener('hashchange', route);
+let pushed = false;
+document.getElementById('b-kier')?.addEventListener('click', () => { pushed = true; location.hash = 'kierowca'; });
+function leave() {
+  if (pushed) { pushed = false; history.back(); }
+  else { history.replaceState(null, '', location.pathname + location.search); route(); }
+}
+document.getElementById('b-wroc')?.addEventListener('click', leave);
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drv.on) leave(); });
+
 let ortho = null;
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -151,6 +227,7 @@ function resize() {
   // na waskim ekranie w pionie auto musi sie miescic na szerokosc
   persp.fov = w / h < 1 ? 42 : 30;
   persp.updateProjectionMatrix();
+  if (drv.on) return;
   if (q.has('ortho') || oview) {
     const half = 2.6, a = w / h;
     ortho = new THREE.OrthographicCamera(-half, half, half / a, -half / a, 0.1, 60);
@@ -180,17 +257,25 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     if (m.name === 'szyba') { m.transparent = true; m.depthWrite = false; m.envMapIntensity = 1.0; o.renderOrder = 2; }
     if (m.name === 'lakier') { m.envMapIntensity = 1.15; }
     if (m.map) m.map.anisotropy = 8;
+    if (m.name === 'podsufitka') { m.emissive.set(0x9a9a9c); m.emissiveIntensity = 0.28; }   // odbite swiatlo pod dachem
+    if (m.name === 'zegary' || m.name === 'radio') { m.emissiveMap = m.map; m.emissive.set(0xffffff); m.emissiveIntensity = 0.7; }
     if (sil) { o.material = new THREE.MeshBasicMaterial({ color: 0x000000 }); if (/^wycieraczka/.test(o.name) || /^wycieraczka/.test(o.parent?.name || '')) o.visible = false; }
   });
   scene.add(g.scene);
   if (info) info.remove();
   window.__tris = tris;
+  document.body.classList.add('gotowe');
+  if (location.hash === '#kierowca') setDriver(true);
+  if (q.has('yaw')) drv.yaw = +q.get('yaw');
+  if (q.has('pitch')) drv.pitch = +q.get('pitch');
+  if (drv.on) drvApply();
   if (dbg) { renderer.render(scene, camera); window.done = { tris }; } else loop();
 }, undefined, (e) => { if (info) info.textContent = 'Nie udało się wczytać modelu.'; window.done = { err: String(e) }; });
 
 function loop() {
   requestAnimationFrame(loop);
-  controls.update();
+  if (drv.on) drvApply(); else controls.update();
   renderer.render(scene, camera);
 }
+window.__drv = drv;
 window.__render = (name) => { setView(name); resize(); renderer.render(scene, camera); };

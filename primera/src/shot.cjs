@@ -20,7 +20,7 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
     let name, query, ext = 'jpg';
     if (v.includes('@')) { [name, query] = v.split('@'); ext = 'png'; }
     else { const [n, mode] = v.split(':'); name = n + (mode ? '_' + mode : ''); query = `view=${n}${mode === 'ortho' ? '&ortho' : ''}`; }
-    await p.goto(`http://localhost:${port}/index.html?dbg&${query}&model=${model}&t=${Date.now()}`);
+    await p.goto(`http://localhost:${port}/index.html?dbg&${query.replace(/~.*/, '')}&model=${model}&t=${Date.now()}${(query.match(/~(.*)/) || ['', ''])[1] ? '#' + query.match(/~(.*)/)[1] : ''}`);
     await p.waitForFunction('window.done', null, { timeout: 90000 });
     const d = await p.evaluate('window.done');
     if (d.err) { console.log('ERR', d.err); continue; }
