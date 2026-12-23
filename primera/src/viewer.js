@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 const q = new URLSearchParams(location.search);
 const dbg = q.has('dbg');
 const view = q.get('view') || 'fl';
-const MODEL = q.get('model') || 'primera.glb';
+const MODEL = q.get('model') || ('primera.glb?v=' + (window.__BUILD || '0'));
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
