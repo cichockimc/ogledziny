@@ -15,10 +15,10 @@
   .b { position: fixed; display: none; align-items: center; min-height: 44px; padding: 0 16px; box-sizing: border-box; border: 0; border-radius: 6px;
        background: #26292d; color: #fff; font: 600 15px/1 system-ui, sans-serif; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .b:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-  #b-gra, #b-wroc { left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); }
+  #b-wiz, #b-wroc { left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); }
   #b-kier { right: calc(12px + env(safe-area-inset-right)); bottom: calc(60px + env(safe-area-inset-bottom)); }
-  #b-gra, .gotowe:not(.kier) #b-kier, .kier #b-wroc { display: inline-flex; }
-  .kier #b-gra, .kier #cap { display: none; }
+  #b-wiz, .gotowe:not(.kier) #b-kier, .kier #b-wroc { display: inline-flex; }
+  .kier #b-wiz, .kier #cap { display: none; }
   #fade { position: fixed; inset: 0; background: #0b0c0d; opacity: 0; pointer-events: none; transition: opacity .18s; }
   #fade.on { opacity: 1; }
 </style>
@@ -27,7 +27,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="fade"></div>
-<a class="b" id="b-gra" href="../">← Do gry</a>
+<a class="b" id="b-wiz" href="https://lab.cichocki.co.uk/">← Wizytówka</a>
 <button class="b" id="b-wroc" type="button">← Na zewnątrz</button>
 <button class="b" id="b-kier" type="button">Miejsce kierowcy</button>
 <div id="load">Wczytuję model…</div>
