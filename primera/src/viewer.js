@@ -1,10 +1,12 @@
+import { studio } from './studio.js';
+import { ground } from './ground.js';
+import { coatings } from './coatings.js';
 import { front } from './front.js';
 import { rear } from './rear.js';
 import { finish } from './finish.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const q = new URLSearchParams(location.search);
@@ -23,75 +25,8 @@ renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-const BG = new THREE.Color(0xb9bdc2);
-scene.background = BG;
-const pmrem = new THREE.PMREMGenerator(renderer);
-// srodowisko studyjne liczone w locie: jasny horyzont, ciemna podloga, softbox nad autem i dwa panele po bokach
-function studioEnv() {
-  const w = 1024, h = 512, d = new Float32Array(w * h * 4);
-  const ss = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
-  for (let j = 0; j < h; j++) {
-    const el = ((j + 0.5) / h - 0.5) * Math.PI, cy = Math.sin(el), ce = Math.cos(el);
-    for (let i = 0; i < w; i++) {
-      const az = ((i + 0.5) / w - 0.5) * 2 * Math.PI, cx = ce * Math.cos(az), cz = ce * Math.sin(az);
-      let v = cy > 0 ? 0.09 + 0.42 * Math.pow(1 - cy, 3) : 0.035 + 0.30 * Math.exp(cy * 9);
-      if (cy > 0.05) {
-        const px = cx / cy, pz = cz / cy;
-        v += 3.4 * (1 - ss(1.5, 3.4, Math.abs(px))) * (1 - ss(0.25, 1.05, Math.abs(pz)));
-      }
-      if (Math.abs(cz) > 0.05) {
-        const t = 4.5 / Math.abs(cz), hx = cx * t, hy = cy * t;
-        v += 1.3 * (1 - ss(3.5, 7.0, Math.abs(hx))) * ss(0.3, 1.2, hy) * (1 - ss(2.0, 3.8, hy));
-      }
-      const k = (j * w + i) * 4;
-      d[k] = v * 1.0; d[k + 1] = v * 1.0; d[k + 2] = v * 1.03; d[k + 3] = 1;
-    }
-  }
-  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType);
-  t.mapping = THREE.EquirectangularReflectionMapping;
-  t.colorSpace = THREE.LinearSRGBColorSpace;
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
-}
-scene.environment = q.has('room') ? pmrem.fromScene(new RoomEnvironment(), 0.03).texture : pmrem.fromEquirectangular(studioEnv()).texture;
-scene.environmentIntensity = 1.0;
-
-const sun = new THREE.DirectionalLight(0xffffff, 1.1);
-sun.position.set(-3, 6, 4);
-scene.add(sun);
-
-// podloga: gradient + miekki cien pod autem
-function radialTex(stops, size = 256) {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = size;
-  const g = cv.getContext('2d');
-  const gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  for (const [o, c] of stops) gr.addColorStop(o, c);
-  g.fillStyle = gr;
-  g.fillRect(0, 0, size, size);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(14, 64),
-  new THREE.MeshBasicMaterial({ map: radialTex([[0, '#8f9499'], [0.35, '#a3a8ad'], [1, '#b9bdc2']]), toneMapped: false })
-);
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -0.002;
-scene.add(floor);
-const shadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(1, 1),
-  new THREE.MeshBasicMaterial({
-    map: radialTex([[0, 'rgba(0,0,0,0.78)'], [0.55, 'rgba(0,0,0,0.55)'], [0.8, 'rgba(0,0,0,0.18)'], [1, 'rgba(0,0,0,0)']]),
-    transparent: true, depthWrite: false, toneMapped: false,
-  })
-);
-shadow.rotation.x = -Math.PI / 2;
-shadow.scale.set(5.3, 2.5, 1);
-shadow.position.y = 0.001;
-scene.add(shadow);
+studio(renderer,scene,q.has('room'));
+const {floor,shadow} = ground(scene);
 if (sil || q.has('nofloor')) { floor.visible = false; shadow.visible = false; }
 if (sil) { scene.background = new THREE.Color(0xffffff); const cap = document.getElementById('cap'); if (cap) cap.style.display = 'none'; }
 
@@ -228,7 +163,10 @@ function resize() {
   renderer.setSize(w, h, false);
   persp.aspect = w / h;
   // na waskim ekranie w pionie auto musi sie miescic na szerokosc
-  persp.fov = w / h < 1 ? 42 : 30;
+  // Keep the whole car visible at wide aspect ratios without wide-angle distortion.
+  const custom = q.has('cam') || ['wheel','plate','plateR'].includes(view);
+  const fitAngle = 2 * Math.atan(2.87 / (7.6 * persp.aspect));
+  persp.fov = custom ? 30 : Math.min(42, Math.max(18, THREE.MathUtils.radToDeg(fitAngle)));
   persp.updateProjectionMatrix();
   if (drv.on) return;
   if (q.has('ortho') || oview) {
@@ -270,6 +208,7 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     if (m.name === 'zegary' || m.name === 'radio') { m.emissiveMap = m.map; m.emissive.set(0xffffff); m.emissiveIntensity = 0.7; }
     if (sil) { o.material = new THREE.MeshBasicMaterial({ color: 0x000000 }); if (/^wycieraczka/.test(o.name) || /^wycieraczka/.test(o.parent?.name || '')) o.visible = false; }
   });
+  if (!sil) coatings(car);
   scene.add(g.scene);
   if (info) info.remove();
   window.__tris = tris;

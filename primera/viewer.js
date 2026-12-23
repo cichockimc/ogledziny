@@ -4372,6 +4372,89 @@ const THREE_LIB={Vector2:we,Vector3:D,Vector4:Ye,Matrix4:Oe,Matrix3:Ne,Euler:On,
 ((THREE,T,{GLTFLoader,OrbitControls,RoomEnvironment,MeshoptDecoder})=>{
 const modules={};
 
+modules["studio.js"] = (()=>{
+
+
+
+// Linear HDR panorama. Size and position of each diffusion panel determine
+// which body curves pick up its reflection. No third-party image downloads.
+function panorama() {
+  const width=1024, height=512;
+  const rgb=new Float32Array(width*height*4);
+  const smooth=(lo,hi,x)=>{
+    const u=Math.min(1,Math.max(0,(x-lo)/(hi-lo)));
+    return u*u*(3-2*u);
+  };
+  const band=(x,center,half,falloff)=>1-smooth(half,half+falloff,Math.abs(x-center));
+  for(let j=0;j<height;j++) {
+    const el=((j+.5)/height-.5)*Math.PI;
+    const y=Math.sin(el), cos=Math.cos(el);
+    for(let i=0;i<width;i++) {
+      const az=((i+.5)/width-.5)*Math.PI*2;
+      const x=cos*Math.cos(az), z=cos*Math.sin(az);
+      const k=(j*width+i)*4;
+      const ceiling = .12+.22*(1-y);
+      const floor = .075+.095*Math.exp(Math.min(0,y)*8);
+      let base=y>0?ceiling:floor;
+      base*=1-.82*band(y,.025,.085,.055);
+      let cool=0, warm=0;
+      if(y>0) {
+        const X=x/y,Z=z/y;
+        // Overhead diffusion sail, feathered towards the bonnet.
+        base+=1.45*band(X,-.15,1.3,1.4)*band(Z,-.04,.25,.65);
+        cool+=2.2*band(X,.14,1.2,.6)*band(Z,-.85,.055,.095);
+        warm+=1.6*band(X,-.44,.95,.41)*band(Z,.8,.10,.23);
+        // Side windows and negative fill. The two sides have different heights.
+        if(Math.abs(z)>.09) {
+          const lon=x/Math.abs(z), rise=y/Math.abs(z);
+          if(z>0) {
+            warm+=1.9*band(lon,-.55,.74,.37)*band(rise,.51,.185,.18);
+            base+=2.9*band(lon,1.01,.22,.19)*band(rise,.44,.29,.16);
+          } else {
+            cool+=2.1*band(lon,.06,1.04,.48)*band(rise,.39,.128,.1);
+          }
+          cool+=.86*band(lon,.02,1.8,.54)*band(rise,.173,.01,.035);
+        }
+        if(Math.abs(x)>.2) {
+          const lon=z/Math.abs(x), rise=y/Math.abs(x);
+          base+=(x<0?1.3:1.7)*band(lon,-.22,.52,.58)*band(rise,.51,.16,.30);
+          base+=2.85*band(lon,.73,.052,.06)*band(rise,.52,.42,.18);
+        }
+      }
+      rgb[k]=base+warm*1.04+cool*.82;
+      rgb[k+1]=base+warm*.997+cool*.92;
+      rgb[k+2]=base*1.025+warm*.94+cool*1.07;
+      rgb[k+3]=1;
+    }
+  }
+  const env=new T.DataTexture(rgb,width,height,T.RGBAFormat,T.FloatType);
+  env.mapping=T.EquirectangularReflectionMapping;
+  env.colorSpace=T.LinearSRGBColorSpace;
+  env.magFilter=env.minFilter=T.LinearFilter;
+  env.needsUpdate=true;
+  return env;
+}
+
+function studio(renderer,scene,room) {
+  scene.background=new T.Color(0xc3c7cb);
+  const pmrem=new T.PMREMGenerator(renderer);
+  const source=room?new RoomEnvironment():panorama();
+  const target=room?pmrem.fromScene(source,.03):pmrem.fromEquirectangular(source);
+  scene.environment=target.texture;
+  scene.environmentIntensity=.88;
+  source.dispose();
+  pmrem.dispose();
+  const key=new T.DirectionalLight(0xfff7ed,1.15);
+  key.position.set(-3,6,4);
+  const rim=new T.DirectionalLight(0xe2efff,.72);
+  rim.position.set(4,3,-4);
+  scene.add(key,rim);
+}
+
+
+return {studio};
+})();
+
 modules["parts.js"] = (()=>{
 
 
@@ -4476,6 +4559,189 @@ function canvasMap(w,h,draw,color=true) {
 
 
 return {group,material,mesh,removeNamed,surface,box,tube,canvasMap};
+})();
+
+modules["ground.js"] = (()=>{
+
+const { canvasMap, mesh } = modules["parts.js"];
+
+// The floor and the car are stationary. Bake the softbox penumbra and
+// contact shadows once, with the positive canvas Y axis pointing along +Z.
+const length = 8, width = 4.5;
+
+function fade(t) {
+  t = Math.min(1, Math.max(0, t));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+// Signed distance to a rounded rectangle. The half sizes exclude the radius.
+function footprint(x, z, a, b, radius) {
+  const dx = Math.abs(x) - a, dz = Math.abs(z) - b;
+  return Math.sqrt(Math.max(0, dx) ** 2 + Math.max(0, dz) ** 2)
+    + Math.min(0, Math.max(dx, dz)) - radius;
+}
+
+function shadows(ctx, w, h) {
+  const img = ctx.createImageData(w, h);
+  for (let row = 0; row < h; row++) {
+    const z = ((row + .5) / h - .5) * width;
+    for (let col = 0; col < w; col++) {
+      const x = ((col + .5) / w - .5) * length;
+      // The broad shadow falls away from the front-left key. The darker
+      // occlusion underneath the engine and sills stays centred on the car.
+      const cast = footprint(x - .23, z + .30, 1.62, .36, .48);
+      const body = footprint(x, z, 1.65, .37, .37);
+      let light = (1 - .29 * fade((cast + .45) / 1.38))
+        * (1 - .61 * fade((body + .22) / .56))
+        * (1 - .34 * fade((body + .42) / .52));
+
+      // Axle centres and tracks from build.py, relative to the GLB origin.
+      // The flattened tread is about 20 by 13 cm. Keep the sharp core
+      // separate from the much wider falloff of the wheel and wheel arch.
+      const dx = x - (x < 0 ? -1.332 : 1.218);
+      const dz = Math.abs(z) - (x < 0 ? .735 : .730);
+      if (Math.abs(dx) < .58 && Math.abs(dz) < .45) {
+        const contact = footprint(dx, dz, .058, .030, .039);
+        const halo = (dx / .52) ** 2 + (dz / .34) ** 2;
+        light *= (1 - .45 * fade(halo)) * (1 - .61 * fade(contact / .145))
+          * (1 - .92 * fade((contact + .014) / .038));
+      }
+      const i = (row * w + col) * 4;
+      img.data[i] = 8;
+      img.data[i + 1] = 9;
+      img.data[i + 2] = 13;
+      img.data[i + 3] = 255 * (1 - light);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function studio(ctx, w, h) {
+  const img = ctx.createImageData(w, h);
+  let seed = 19893;
+  for (let row = 0; row < h; row++) {
+    const z = (row + .5) / h - .5;
+    for (let col = 0; col < w; col++) {
+      const x = (col + .5) / w - .5;
+      const r = 2 * Math.sqrt(x*x + z*z);
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      const grain = (seed / 4294967296 - .5) * 4;
+      // The outer sweep resolves to the exact background colour (#c3c7cb).
+      const value = 195 - (35 - grain) * fade((r - .13) / .76)
+        + 10 * fade(Math.sqrt((x + .05) ** 2 + (z - .07) ** 2) / .24);
+      const i = (row * w + col) * 4;
+      img.data[i] = value;
+      img.data[i + 1] = value + 4;
+      img.data[i + 2] = value + 8;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function ground(scene) {
+  const floor = mesh(scene, new T.PlaneGeometry(26, 26), new T.MeshBasicMaterial({
+    map: canvasMap(768, 768, studio), toneMapped: false,
+  }), 'podloga');
+  const shadow = mesh(scene, new T.PlaneGeometry(length, width), new T.MeshBasicMaterial({
+    map: canvasMap(1024, 576, shadows), transparent: true, depthWrite: false, toneMapped: false,
+  }), 'cien');
+  floor.rotation.x = shadow.rotation.x = -Math.PI / 2;
+  floor.position.y = -.002;
+  shadow.position.y = -.0002;
+  return { floor, shadow };
+}
+
+return {ground};
+})();
+
+modules["coatings.js"] = (()=>{
+
+const { canvasMap } = modules["parts.js"];
+
+// Small, repeatable flakes in the colour coat and coarser moulded plastic.
+// The mip chain averages both back to a smooth finish at viewing distance.
+function grain() {
+  let seed = 521;
+  const noise = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const map = canvasMap(256, 256, (ctx, w, h) => {
+    const pixels = ctx.createImageData(w, h);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const angle = noise() * Math.PI * 2, r = .55 * Math.sqrt(noise());
+      pixels.data[i] = 127.5 * (1 + r * Math.cos(angle));
+      pixels.data[i+1] = 127.5 * (1 + r * Math.sin(angle));
+      pixels.data[i+2] = 127.5 * (1 + Math.sqrt(1 - r*r));
+      pixels.data[i+3] = 255;
+    }
+    ctx.putImageData(pixels, 0, 0);
+  }, false);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.anisotropy = 4;
+  return map;
+}
+
+// Unroll the two ends around the bumper corners, then over the shoulders
+// onto the bonnet and roof. All dimensions are in car space, in metres.
+function finishSurface(o, tile) {
+  const geometry = o.geometry, pos = geometry.attributes.position;
+  const uv = [], colours = [], p = new T.Vector3();
+  const smooth = T.MathUtils.smoothstep;
+  const lining = o.material.name === 'podwozie';
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+    const {x, y, z} = p, side = Math.abs(z);
+    const end = smooth(Math.abs(x), 1.72, 2.05);
+    const u = x + Math.sign(x) * end * (.82 - side);
+    const v = y + (1-end) * (.82 - side) * smooth(y, .50, .85);
+    uv.push(u / tile, v / tile);
+
+    // Light falls off into the wheel wells, not across the painted lip.
+    const amount = lining
+      ? .36 + .56 * smooth(side, .49, .84)
+      : .79 + .21 * smooth(y, .155, .42);
+    colours.push(amount, amount, amount);
+  }
+  if (!lining) geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colours, 3));
+  o.material.vertexColors = true;
+}
+
+function coatings(car) {
+  const texture = grain();
+  car.updateMatrixWorld(true);
+  car.traverse(o => {
+    if (!o.isMesh) return;
+    const name = o.material.name;
+    const trim = name === 'listwa' && o.parent.name === 'nadwozie';
+    if (trim) o.material = o.material.clone(); // the cabin shares the original
+    const m = o.material;
+    if (name === 'lakier') {
+      // Keep the original burgundy pigment. Only the base normal is textured.
+      m.metalness = .61;
+      m.roughness = .30;
+      m.clearcoat = 1;
+      m.clearcoatRoughness = .105;
+      m.normalMap = texture;
+      m.normalScale.set(.19, .19);
+      finishSurface(o, .132);
+    } else if (name === 'plastik_szary' || trim) {
+      const c = trim ? .019 : .038;
+      m.color.setRGB(c, c*1.02, c*1.07);
+      m.roughness = trim ? .54 : .62;
+      m.specularIntensity = trim ? .48 : .56;
+      m.normalMap = texture;
+      m.normalScale.set(.40, .40);
+      finishSurface(o, .31);
+    } else if (name === 'podwozie') {
+      finishSurface(o, 1);
+    }
+  });
+}
+
+return {coatings};
 })();
 
 modules["front.js"] = (()=>{
@@ -4855,10 +5121,12 @@ return {finish};
 })();
 
 modules["viewer.js"] = (()=>{
+const { studio } = modules["studio.js"];
+const { ground } = modules["ground.js"];
+const { coatings } = modules["coatings.js"];
 const { front } = modules["front.js"];
 const { rear } = modules["rear.js"];
 const { finish } = modules["finish.js"];
-
 
 
 
@@ -4880,75 +5148,8 @@ renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-const BG = new THREE.Color(0xb9bdc2);
-scene.background = BG;
-const pmrem = new THREE.PMREMGenerator(renderer);
-// srodowisko studyjne liczone w locie: jasny horyzont, ciemna podloga, softbox nad autem i dwa panele po bokach
-function studioEnv() {
-  const w = 1024, h = 512, d = new Float32Array(w * h * 4);
-  const ss = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
-  for (let j = 0; j < h; j++) {
-    const el = ((j + 0.5) / h - 0.5) * Math.PI, cy = Math.sin(el), ce = Math.cos(el);
-    for (let i = 0; i < w; i++) {
-      const az = ((i + 0.5) / w - 0.5) * 2 * Math.PI, cx = ce * Math.cos(az), cz = ce * Math.sin(az);
-      let v = cy > 0 ? 0.09 + 0.42 * Math.pow(1 - cy, 3) : 0.035 + 0.30 * Math.exp(cy * 9);
-      if (cy > 0.05) {
-        const px = cx / cy, pz = cz / cy;
-        v += 3.4 * (1 - ss(1.5, 3.4, Math.abs(px))) * (1 - ss(0.25, 1.05, Math.abs(pz)));
-      }
-      if (Math.abs(cz) > 0.05) {
-        const t = 4.5 / Math.abs(cz), hx = cx * t, hy = cy * t;
-        v += 1.3 * (1 - ss(3.5, 7.0, Math.abs(hx))) * ss(0.3, 1.2, hy) * (1 - ss(2.0, 3.8, hy));
-      }
-      const k = (j * w + i) * 4;
-      d[k] = v * 1.0; d[k + 1] = v * 1.0; d[k + 2] = v * 1.03; d[k + 3] = 1;
-    }
-  }
-  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType);
-  t.mapping = THREE.EquirectangularReflectionMapping;
-  t.colorSpace = THREE.LinearSRGBColorSpace;
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
-}
-scene.environment = q.has('room') ? pmrem.fromScene(new RoomEnvironment(), 0.03).texture : pmrem.fromEquirectangular(studioEnv()).texture;
-scene.environmentIntensity = 1.0;
-
-const sun = new THREE.DirectionalLight(0xffffff, 1.1);
-sun.position.set(-3, 6, 4);
-scene.add(sun);
-
-// podloga: gradient + miekki cien pod autem
-function radialTex(stops, size = 256) {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = size;
-  const g = cv.getContext('2d');
-  const gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  for (const [o, c] of stops) gr.addColorStop(o, c);
-  g.fillStyle = gr;
-  g.fillRect(0, 0, size, size);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(14, 64),
-  new THREE.MeshBasicMaterial({ map: radialTex([[0, '#8f9499'], [0.35, '#a3a8ad'], [1, '#b9bdc2']]), toneMapped: false })
-);
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -0.002;
-scene.add(floor);
-const shadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(1, 1),
-  new THREE.MeshBasicMaterial({
-    map: radialTex([[0, 'rgba(0,0,0,0.78)'], [0.55, 'rgba(0,0,0,0.55)'], [0.8, 'rgba(0,0,0,0.18)'], [1, 'rgba(0,0,0,0)']]),
-    transparent: true, depthWrite: false, toneMapped: false,
-  })
-);
-shadow.rotation.x = -Math.PI / 2;
-shadow.scale.set(5.3, 2.5, 1);
-shadow.position.y = 0.001;
-scene.add(shadow);
+studio(renderer,scene,q.has('room'));
+const {floor,shadow} = ground(scene);
 if (sil || q.has('nofloor')) { floor.visible = false; shadow.visible = false; }
 if (sil) { scene.background = new THREE.Color(0xffffff); const cap = document.getElementById('cap'); if (cap) cap.style.display = 'none'; }
 
@@ -5085,7 +5286,10 @@ function resize() {
   renderer.setSize(w, h, false);
   persp.aspect = w / h;
   // na waskim ekranie w pionie auto musi sie miescic na szerokosc
-  persp.fov = w / h < 1 ? 42 : 30;
+  // Keep the whole car visible at wide aspect ratios without wide-angle distortion.
+  const custom = q.has('cam') || ['wheel','plate','plateR'].includes(view);
+  const fitAngle = 2 * Math.atan(2.87 / (7.6 * persp.aspect));
+  persp.fov = custom ? 30 : Math.min(42, Math.max(18, THREE.MathUtils.radToDeg(fitAngle)));
   persp.updateProjectionMatrix();
   if (drv.on) return;
   if (q.has('ortho') || oview) {
@@ -5127,6 +5331,7 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     if (m.name === 'zegary' || m.name === 'radio') { m.emissiveMap = m.map; m.emissive.set(0xffffff); m.emissiveIntensity = 0.7; }
     if (sil) { o.material = new THREE.MeshBasicMaterial({ color: 0x000000 }); if (/^wycieraczka/.test(o.name) || /^wycieraczka/.test(o.parent?.name || '')) o.visible = false; }
   });
+  if (!sil) coatings(car);
   scene.add(g.scene);
   if (info) info.remove();
   window.__tris = tris;

@@ -83,3 +83,5 @@ Tryb pomiaru sylwetki (`?sil`) pozostaje przy geometrii pierwotnej.
 Wzorzec nadwozia to [sedan z 1991 r.](https://archive.classiccar-auctions.com/en/nissan-primera-2-0-lx-1991/).
 Kształt oznaczenia 2.0 D jest przybliżony. Test wizualny po przebudowie powinien objąć oba
 narożniki, lampy na wprost i przejście między widokiem kierowcy a obrotem samochodu.
+
+`src/studio.js` generuje liniową panoramę HDR z panelami rozpraszającymi. `src/ground.js` tworzy podłoże oraz cienie pod nadwoziem i oponami. Materiały lakieru i tworzyw są w `src/coatings.js`. Parametr `?room` nadal pozwala porównać odbicia.
