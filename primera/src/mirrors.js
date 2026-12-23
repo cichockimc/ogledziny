@@ -39,9 +39,10 @@ export function mirrors(renderer,scene,car,eye) {
     camera.position.copy(eye).addScaledVector(normal,-2*offset.dot(normal));
     camera.lookAt(middle);
     camera.updateMatrixWorld(true);
-    const target=new T.WebGLRenderTarget(side ? 384 : 640,side ? 224 : 208);
+    const target=item.target ??= new T.WebGLRenderTarget(side ? 384 : 640,side ? 224 : 208);
     renderer.setRenderTarget(target);
     renderer.render(scene,camera);
+    if (item.image) return; // Same eye and projection, only the lighting changed.
     const attr=pane.geometry.attributes.position, uv=[], p=new V();
     const magnification=side ? 1.52 : 1.22;
     for(let i=0;i<attr.count;i++){
@@ -51,15 +52,15 @@ export function mirrors(renderer,scene,car,eye) {
     pane.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     item.image=new T.MeshBasicMaterial({map:target.texture,color:side ? 0xdce3eb : 0xeef1f6,side:T.DoubleSide});
   }
-  let ready=false;
+  let lastLight;
   return on=>{
-    if(on && !ready){
+    if(on && lastLight !== scene.environmentIntensity){
       const previous=renderer.getRenderTarget();
       scene.updateMatrixWorld(true);
       for(const housing of housings)housing.visible=false;
       try {
         for(const item of panes)reflect(item);
-        ready=true;
+        lastLight=scene.environmentIntensity;
       } finally {
         renderer.setRenderTarget(previous);
         for(const housing of housings)housing.visible=true;

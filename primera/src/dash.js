@@ -1,5 +1,4 @@
 import { steeringWheel } from './steering.js';
-import * as T from './engine.js';
 import { group, material, box, surface, canvasMap, tube, removeNamed } from './parts.js';
 
 // Local coordinates in millimetres: right, up, towards the driver.
@@ -10,11 +9,6 @@ function frame(parent, name, x, y, tilt) {
   g.rotation.set(-tilt * rad, Math.PI / 2, 0, 'YXZ');
   g.scale.setScalar(.001);
   return g;
-}
-
-function ink(map, strength = .48) {
-  return material(0xffffff, .73, 0, { map, emissiveMap: map,
-    emissive: 0xffffff, emissiveIntensity: strength });
 }
 
 // The early clock and speedometer share wide, squared numerals.
@@ -74,15 +68,9 @@ function clockFace(c) {
 
 function face(kind, labels, start, sweep, divisions) {
   const small = kind==='fuel'||kind==='temp';
-  return canvasMap(1024, 1024, c => {
+  const map = canvasMap(1024, 1024, c => {
     c.scale(2,2);
     c.translate(256,256);
-    const gradient = c.createRadialGradient(0,34,70,0,0,252);
-    gradient.addColorStop(0,'#15171c');
-    gradient.addColorStop(.76,'#101218');
-    gradient.addColorStop(1,'#07080b');
-    c.fillStyle=gradient;
-    c.fillRect(-256,-256,512,512);
     c.textAlign='center';
     c.textBaseline='middle';
     if(kind==='clock')return clockFace(c);
@@ -124,18 +112,39 @@ function face(kind, labels, start, sweep, divisions) {
       c.fillText('VDO',0,182);
       c.restore();
       // Retain the existing odometer reading above the spindle.
-      c.fillStyle='#040506';
-      c.fillRect(-87,-94,174,42);
       c.font='bold 29px monospace';
       [...'148206'].forEach((digit,i)=>{
         const x=(i-2.5)*27;
-        c.fillStyle='#24252a';
-        c.fillRect(x-12,-90,24,33);
         c.fillStyle='#dedfdc';
         c.fillText(digit,x,-72);
       });
     }
   });
+
+  // Only the printed marks transmit light. Capture them before backing
+  // the artwork with the odometer drums and the opaque charcoal dial.
+  const emissiveMap=canvasMap(512,512,c=>{
+    c.fillStyle='#000';
+    c.fillRect(0,0,512,512);
+    c.shadowColor='rgba(255,235,198,.48)';
+    c.shadowBlur=4;
+    c.drawImage(map.image,0,0,512,512);
+  });
+  const c=map.image.getContext('2d');
+  c.globalCompositeOperation='destination-over';
+  if(kind==='speed'){
+    c.fillStyle='#24252a';
+    for(let i=0;i<6;i++) c.fillRect((i-2.5)*27-12,-90,24,33);
+    c.fillStyle='#040506';
+    c.fillRect(-87,-94,174,42);
+  }
+  const gradient=c.createRadialGradient(0,34,70,0,0,252);
+  gradient.addColorStop(0,'#15171c');
+  gradient.addColorStop(.76,'#101218');
+  gradient.addColorStop(1,'#07080b');
+  c.fillStyle=gradient;
+  c.fillRect(-256,-256,512,512);
+  return material(0xffffff,.73,0,{ map,emissiveMap,emissive:0xffefd2,emissiveIntensity:0 });
 }
 
 function clock(d,disk,mats) {
@@ -161,14 +170,15 @@ function clock(d,disk,mats) {
   };
 }
 
-function instrument(g, kind, x, y, r, map, mats) {
+function instrument(g, kind, x, y, r, print, mats) {
   const d = group(g,kind);
   d.position.set(x,y,0);
   const disk = (radius,z,m) => surface(d,64,1,(u,v) => {
     const a = -u*2*Math.PI;
     return [radius*v*Math.cos(a),radius*v*Math.sin(a),z];
   },m);
-  const plate = disk(r,1,ink(map));
+  const plate = disk(r,1,print);
+  mats.dials.push(print);
   const uv = plate.geometry.attributes.uv, pos = plate.geometry.attributes.position;
   for (let i = 0; i < uv.count; i++) {
     uv.setXY(i, .5 + pos.getX(i)/(2*r), .5 + pos.getY(i)/(2*r));
@@ -223,37 +233,86 @@ function cluster(car, mats) {
   return clock(d,disk,mats);
 }
 
+// Printed position lamps and dipped beam symbols, with a white index mark.
+function lightSwitch(stalk) {
+  const legend=canvasMap(440,140,c=>{
+    c.fillStyle=c.strokeStyle='#e3e1d8';
+    c.lineWidth=7;
+    c.lineCap='round';
+    c.font='bold 53px Arial';
+    c.fillText('OFF',10,82);
+    c.beginPath();
+    for(const side of [-1,1]){
+      c.save();
+      c.translate(220,62);
+      c.scale(side,1);
+      c.moveTo(8,-27);
+      c.lineTo(8,27);
+      c.bezierCurveTo(42,27,42,-27,8,-27);
+      for(const y of [-17,0,17]){
+        c.moveTo(45,y); c.lineTo(61,y*1.3);
+      }
+      c.restore();
+    }
+    c.moveTo(363,32);
+    c.bezierCurveTo(435,32,435,90,363,90);
+    c.quadraticCurveTo(351,61,363,32);
+    for(const y of [31,47,63,79]){
+      c.moveTo(343,y); c.lineTo(304,y+16);
+    }
+    c.stroke();
+  });
+  surface(stalk,1,1,(u,v)=>[44*u-16,14*v-7,11.8],
+    material(0xffffff,.6,0,{map:legend,transparent:true,depthWrite:false}));
+  const index=box(stalk,[0,-5.1,11.85],[5.4,1.2,.3],material(0xf0ede0,.6));
+  return mode=>{ index.position.x=[-9,6,20][mode]; };
+}
+
 function steering(car,mats) {
   const g = frame(car,'kierownica_P10',-.365,.862,22);
   const grip = material(0x2b292a,.68);
   steeringWheel(g);
   box(g,[0,-8,-27],[97,92,57],grip,16);
+  let setSwitch;
   for (const side of [-1,1]) {
     // Switches behind the wheel. The ends point slightly towards the driver.
     tube(g,[[side*27,4,-71],[side*96,10,-66],[side*142,22,-56],
       [side*170,26,-47]],7,grip,12);
-    const stalk = group(g,'manetka');
+    const stalk = group(g,side < 0 ? 'manetka_swiatel' : 'manetka');
     stalk.position.set(side*168,26,-47);
     stalk.rotation.z = side*.12;
     box(stalk,[0,0,0],[71,21,23],mats.ring,7);
     box(stalk,[side*27,0,0],[19,23,25],grip,6);
+    if(side < 0) {
+      setSwitch=lightSwitch(stalk);
+      continue;
+    }
     const legend = canvasMap(384,96,c=>{
       c.font = 'bold 57px Arial';
       c.textAlign = 'center';
       c.fillStyle = '#d8d8d2';
-      c.fillText(side < 0 ? '◀   ▶  OFF' : 'INT   LO   HI',192,68);
+      c.fillText('INT   LO   HI',192,68);
     });
     surface(stalk,1,1,(u,v)=>[(u-.5)*41-side*6,(v-.5)*10,11.8],
-      new T.MeshBasicMaterial({map:legend,transparent:true,depthWrite:false}));
+      material(0xffffff,.6,0,{map:legend,transparent:true,depthWrite:false}));
   }
+  return setSwitch;
 }
 
 export function dash(car) {
   removeNamed(car,'zegary','kierownica','kierownica_poduszka','kierownica_znak','manetka_L','manetka_P');
   const mats = { ring:material(0x202023,.53), black:material(0x0e0e10,.82),
-    white:material(0xf0f3ff,.51,.03,{emissive:0xdde6ff,emissiveIntensity:.38}),
-    orange:material(0xff5920,.5,0,{emissive:0xff4c12,emissiveIntensity:.36}) };
+    dials:[],
+    white:material(0xf0f3ff,.51,.03,{emissive:0xffefd2,emissiveIntensity:0}),
+    orange:material(0xff5920,.5,0,{emissive:0xff4c12,emissiveIntensity:0}) };
   const updateClock=cluster(car,mats);
-  steering(car,mats);
+  const setSwitch=steering(car,mats);
+  updateClock.setLights=mode=>{
+    setSwitch(mode);
+    for(const dial of mats.dials) dial.emissiveIntensity=mode ? 1.42 : 0;
+    mats.white.emissiveIntensity=mode ? .83 : 0;
+    mats.orange.emissiveIntensity=mode ? .76 : 0;
+  };
+  updateClock.setLights(0);
   return updateClock;
 }

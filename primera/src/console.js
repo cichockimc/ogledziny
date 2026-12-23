@@ -4,13 +4,15 @@ import { group, material, mesh, box, surface, canvasMap, tube, removeNamed } fro
 // Millimetres in the plane of the centre stack, right, up, towards the driver.
 // One print for the fascia and raised keys. UVs are cut from the same drawing.
 function fascia() {
-  const map = canvasMap(960, 1040, c => {
-    c.scale(5,5);
+  // Render the same layout twice. The second pass masks out the plastics,
+  // the cassette door and the storage slot, leaving only translucent legends.
+  const draw = backlit => (c,w) => {
+    c.scale(w/192,w/192);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
     const fill = (x,y,w,h,colour,r=0) => {
-      c.fillStyle = colour;
+      c.fillStyle = backlit ? '#000' : colour;
       c.beginPath(); c.roundRect(x,y,w,h,r); c.fill();
     };
     const ink = '#e0e0d6', key = '#383b40';
@@ -38,12 +40,14 @@ function fascia() {
     fill(2,29,188,47,'#212326',1);
     fill(35,31,122,13,'#090a0c',1);
     fill(37,33,118,9,'#191b1c');
-    label('AUTO REVERSE',96,37.5,3.4,'#b1b3ad');
+    if(!backlit) label('AUTO REVERSE',96,37.5,3.4,'#b1b3ad');
     fill(49,46,94,14,'#06090a',1);
     fill(51,47,90,12,'#132821');
-    label('FM 1',63,53,4.3,'#a9cd98');
-    label('98.8',95,53,10,'#aed993');
-    label('ST     MHz',127,53,4,'#a9cd98');
+    if(!backlit){
+      label('FM 1',63,53,4.3,'#a9cd98');
+      label('98.8',95,53,10,'#aed993');
+      label('ST     MHz',127,53,4,'#a9cd98');
+    }
     label('VOL',18,36);
     label('TUNE',174,36);
     for(let i=0;i<6;i++) {
@@ -61,7 +65,8 @@ function fascia() {
       const x=22+i*37;
       fill(x-17,135,34,17,key,1);
       if(i<4) {
-        fill(x-4,137,3,3,ink,1.5);
+        c.fillStyle=ink;
+        c.beginPath(); c.arc(x-2.5,138.5,1.5,0,Math.PI*2); c.fill();
         line([[x-3,141],[x-3,146],[x+1,146],[x+4,150]],ink,1.5);
         if(i<2) line([[x+8,142],[x,142],[x+2,140],[x,142],[x+2,144]]);
         if(i>0) line([[x+8,144],[x+6,150],[x+5,148],[x+6,150],[x+8,149]]);
@@ -74,15 +79,18 @@ function fascia() {
     }
     for(const y of [162,182]) fill(13,y,117,4,'#060709',2);
     for(let i=0;i<13;i++) {
-      fill(15+i*9.4,171,8.5,3,i<6?'#3793e3':i===6?'#d7d7cf':'#ee4e37');
+      c.fillStyle=i<6?'#3793e3':i===6?'#d7d7cf':'#ee4e37';
+      c.fillRect(15+i*9.4,171,8.5,3);
     }
     for(let i=0;i<5;i++) {
       const a=(i-2)*.68;
       label(i===0?'OFF':String(i),161+22*Math.sin(a),181-22*Math.cos(a),5);
     }
     label('COOL',21,195); label('HOT',121,195);
-  });
-  return material(0xffffff,.7,0,{map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.23});
+  };
+  const map=canvasMap(960,1040,draw(false));
+  const emissiveMap=canvasMap(768,832,draw(true));
+  return material(0xffffff,.7,0,{map,emissiveMap,emissive:0xffefd2,emissiveIntensity:0});
 }
 
 function lever(car, trim, recess) {
@@ -135,7 +143,8 @@ export function consolePanel(car) {
   face.rotation.y=Math.PI*.45;
   face.scale.setScalar(.001);
   const trim=material(0x303135,.62), black=material(0x08090a,.9);
-  const blade=material(0x47494c,.59), white=material(0xe4dfce,.56);
+  const blade=material(0x47494c,.59);
+  const white=material(0xe4dfce,.56,0,{emissive:0xffefd2,emissiveIntensity:0});
   const print=fascia();
   const block=(x,y,z,w,h,d,m,r=0)=>box(face,[x,y,z],[w,h,d],m,r);
   block(0,122,15,247,77,18,trim,8);
@@ -152,8 +161,13 @@ export function consolePanel(car) {
     const item=surface(face,1,1,(u,v)=>[x+w*u-96,73-y-h*(1-v),z],print);
     const uv=item.geometry.attributes.uv;
     for(let i=0;i<uv.count;i++) uv.setXY(i,(x+w*uv.getX(i))/192,1-(y+h*(1-uv.getY(i)))/208);
+    return item;
   }
   decal(0,0,192,208,23.3);
+  // The receiver's green LCD has its own light, independent of the lamps.
+  const lcd=material(0xffffff,.7,0,{map:print.map,emissiveMap:print.map,
+    emissive:0xffffff,emissiveIntensity:.55});
+  decal(51,47,90,12,23.6).material=lcd;
   for(const [count,x,y,w,h,pitch] of [[5,1,1,36,21,38],[6,36,63,18,10,20],[5,5,135,34,17,37]]){
     for(let i=0;i<count;i++){
       const left=x+pitch*i;
@@ -176,4 +190,8 @@ export function consolePanel(car) {
     block(x,y+3,40.5,2,3,1,white);
   }
   lever(car,trim,black);
+  return mode=>{
+    print.emissiveIntensity=mode ? .85 : 0;
+    white.emissiveIntensity=mode ? .54 : 0;
+  };
 }

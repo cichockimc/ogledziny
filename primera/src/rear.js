@@ -111,11 +111,44 @@ function lock(parent, rubber) {
   box(parent, [2.1317, .597, -.439], [.001, .002, .013], rubber, .00045);
 }
 
+// Multiply a pair of small pools of light by the existing artwork so that
+// the plate embossing and the ribs on the tail lenses both remain legible.
+function litMap(map, w, h, centres, y, rx, ry) {
+  const light = canvasMap(w,h,c => {
+    c.fillStyle = '#000';
+    c.fillRect(0,0,w,h);
+    c.globalCompositeOperation = 'lighter';
+    for (const x of centres) {
+      c.save();
+      c.translate(x,y);
+      c.scale(rx,ry);
+      const g = c.createRadialGradient(0,0,0,0,0,1);
+      g.addColorStop(0,'#fff');
+      g.addColorStop(.45,'#ddd');
+      g.addColorStop(1,'#000');
+      c.fillStyle = g;
+      c.fillRect(-1,-1,2,2);
+      c.restore();
+    }
+    c.globalCompositeOperation = 'multiply';
+    c.drawImage(map.image,0,0,w,h);
+  });
+  light.flipY = map.flipY;
+  return light;
+}
+
 export function rear(car) {
   car.updateMatrixWorld(true);
   const trim = group(car, 'lampy_tylne');
   const rubber = material(0x161417, .52), surround = material(0x272428, .4);
   const finish = optics();
+  // Light the outer red chambers only. The upper lenses and inner
+  // reflectors on the boot lid stay dark.
+  finish.emissiveMap = litMap(finish.map, 576,194,[359],143,115,49);
+  const plate = car.getObjectByName('tablica_tyl');
+  // The front and rear plates share a material in the GLB.
+  plate.material = plate.material.clone();
+  plate.material.emissiveMap = litMap(plate.material.map, 780,180,[193,587],0,335,272);
   removeNamed(car, 'tablica_wneka', 'tablica_wneka_obrys', 'lampa_cofania_L', 'lampa_cofania_P');
   for (const side of ['L', 'P']) {
     for (const type of ['amb', 'red']) {
@@ -146,4 +179,10 @@ export function rear(car) {
   }
   box(trim, [2.139, .737, 0], [.003, .132, .539], rubber, .0014);
   lock(trim, rubber);
+  return mode => {
+    finish.emissive.set(0xff6550);
+    finish.emissiveIntensity = mode ? 1.6 : 0;
+    plate.material.emissive.set(0xffe6bc);
+    plate.material.emissiveIntensity = mode ? .72 : 0;
+  };
 }

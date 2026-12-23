@@ -74,5 +74,15 @@ export function studio(renderer,scene,room) {
   const rim=new T.DirectionalLight(0xe2efff,.72);
   rim.position.set(4,3,-4);
   scene.add(key,rim);
+  // Dim the light sources, not the exposure. The car's bulbs retain
+  // their own colour and intensity, even with the studio lights off.
+  return night => {
+    scene.background.set(night ? 0x192234 : 0xc3c7cb);
+    scene.environmentIntensity=night ? .15 : .88;
+    key.color.set(night ? 0xbfd4f8 : 0xfff7ed);
+    key.intensity=night ? .24 : 1.15;
+    rim.color.set(night ? 0xc7daff : 0xe2efff);
+    rim.intensity=night ? .29 : .72;
+  };
 }
 

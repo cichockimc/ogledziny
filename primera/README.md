@@ -12,6 +12,24 @@ z czterorzutowego rysunku wymiarowego. Detale wykończenia są nakładane przez 
 Przycisk „Miejsce kierowcy” (albo adres z `#kierowca`) przenosi do środka; wraca się przyciskiem
 „Na zewnątrz”, klawiszem Esc albo cofnięciem w przeglądarce. „Lab” prowadzi na https://lab.cichocki.co.uk/, skąd jest link z powrotem.
 
+## Oświetlenie
+
+Przycisk z symbolem lampy lub dotknięcie lewej manetki przełącza kolejno światła
+wyłączone, pozycyjne i mijania. Pozycyjne włączają podświetlenie wskaźników,
+konsoli i tylnej tablicy. Mijania dodają światło reflektorów na podłożu.
+Przycisk z księżycem przełącza dzień i noc niezależnie od świateł.
+Przejście między kabiną i widokiem nadwozia zachowuje oba ustawienia.
+
+Przykładowe widoki po otwarciu strony
+
+- [Dzień, światła wyłączone](./?pitch=-.41#kierowca)
+- [Noc, światła pozycyjne](./?night&lights=1&pitch=-.41#kierowca)
+- [Noc, światła mijania](./?night&lights=2&pitch=-.41#kierowca)
+
+Barwa podświetlenia jest przybliżona. Punktem odniesienia jest zdjęcie zestawu wskaźników
+w [katalogu Nissana z 1990 r., s. 20](https://autocatalogarchive.com/wp-content/uploads/2017/07/Nissan-Primera-1990-NL.pdf#page=20).
+Wiązki świateł mijania na podłożu to symulacja wizualna.
+
 ## Co zostało sprawdzone
 
 Model był porównywany z rysunkiem po każdym etapie pracy. Kryterium: średnio do 8 mm i 95% punktów
@@ -90,4 +108,4 @@ narożniki, lampy na wprost i przejście między widokiem kierowcy a obrotem sam
 
 `src/body.js` koryguje odbicia na blasze i tworzy obudowy lusterek. `src/glass.js` dopasowuje wycieraczki, uszczelki i ogrzewanie do powierzchni szyb. `src/doors.js` odpowiada za klamki, zamki i pozostałe detale poszycia.
 
-`src/dash.js`, `src/cabin.js`, `src/console.js` i `src/seats.js` tworzą wyposażenie kabiny. W tej wersji 2.0 D po prawej stronie prędkościomierza jest analogowy zegar Quartz. Pokazuje lokalną godzinę urządzenia i odświeża się co minutę. Wzór tapicerki i detale wyposażenia są przybliżone. `src/mirrors.js` generuje trzy odbicia z geometrii sceny przy pierwszym wejściu za kierownicę. Obrót głowy i zoom nie przesuwają oczu, więc ponowne renderowanie lusterek w każdej klatce jest zbędne.
+`src/dash.js`, `src/cabin.js`, `src/console.js` i `src/seats.js` tworzą wyposażenie kabiny. W tej wersji 2.0 D po prawej stronie prędkościomierza jest analogowy zegar Quartz. Pokazuje lokalną godzinę urządzenia i odświeża się co minutę. Wzór tapicerki i detale wyposażenia są przybliżone. `src/mirrors.js` generuje trzy odbicia z geometrii sceny przy pierwszym wejściu za kierownicę i odświeża je po zmianie oświetlenia studia. Obrót głowy i zoom nie przesuwają oczu, więc ponowne renderowanie lusterek w każdej klatce jest zbędne.

@@ -8,6 +8,7 @@ import { doors } from './doors.js';
 import { glazing } from './glass.js';
 import { wheels } from './wheels.js';
 import { studio } from './studio.js';
+import { lightingControls, stalkTarget } from './lighting.js';
 import { ground } from './ground.js';
 import { coatings } from './coatings.js';
 import { front } from './front.js';
@@ -34,7 +35,7 @@ renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-studio(renderer,scene,q.has('room'));
+const setStudio = studio(renderer,scene,q.has('room'));
 const {floor,shadow} = ground(scene);
 if (sil || q.has('nofloor')) { floor.visible = false; shadow.visible = false; }
 if (sil) { scene.background = new THREE.Color(0xffffff); const cap = document.getElementById('cap'); if (cap) cap.style.display = 'none'; }
@@ -93,6 +94,9 @@ function setView(name) {
 // ---- widok z fotela kierowcy: kamera stoi w miejscu oczu, przeciaganie obraca glowe, szczypanie / kolko zmienia zblizenie
 const EYE = new THREE.Vector3(0.13, 1.14, 0.36);
 let driverMirrors, lastDriverPose, updateClock, lastMinute;
+let hitsStalk, cycleLights, tap;
+const ptr = new Map();
+let pinch = 0;
 function syncClock() {
   if (!updateClock) return;
   const now = Date.now(), minute = Math.floor(now/60000);
@@ -120,6 +124,10 @@ function drvApply() {
 function setDriver(on) {
   if (on === drv.on) return;
   drv.on = on;
+  ptr.clear();
+  tap = null;
+  pinch = 0;
+  canvas.style.cursor = '';
   lastDriverPose = null;
   driverMirrors?.(on);
   document.body.classList.toggle('kier', on);
@@ -137,12 +145,29 @@ function setDriver(on) {
     controls.update();
   }
 }
-const ptr = new Map();
-let pinch = 0;
-canvas.addEventListener('pointerdown', (e) => { if (drv.on) { ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture?.(e.pointerId); pinch = 0; } });
+function fingerDistance() {
+  const [a,b] = ptr.values();
+  return Math.hypot(a[0]-b[0],a[1]-b[1]);
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!drv.on) return;
+  ptr.set(e.pointerId, [e.clientX, e.clientY]);
+  tap = ptr.size===1 && e.button===0 && hitsStalk?.(e) ? e : null;
+  canvas.setPointerCapture?.(e.pointerId);
+  // Measure at second contact so even a short pinch works from the stalk.
+  pinch = ptr.size===2 ? fingerDistance() : 0;
+});
 canvas.addEventListener('pointermove', (e) => {
   const o = ptr.get(e.pointerId);
-  if (!drv.on || !o) return;
+  if (!drv.on) return;
+  if (!o) {
+    if (e.pointerType==='mouse') canvas.style.cursor = hitsStalk?.(e) ? 'pointer' : '';
+    return;
+  }
+  if (tap) {
+    if (Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY) < 7) return;
+    tap = null;
+  }
   if (ptr.size === 1) {
     const k = THREE.MathUtils.degToRad(persp.fov) / canvas.clientHeight;     // obraz idzie za palcem
     drv.yaw = clamp(drv.yaw - (e.clientX - o[0]) * k, -2.6, 2.6);
@@ -150,12 +175,18 @@ canvas.addEventListener('pointermove', (e) => {
   }
   ptr.set(e.pointerId, [e.clientX, e.clientY]);
   if (ptr.size === 2) {
-    const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const d = fingerDistance();
     if (pinch) drv.zoom = clamp(drv.zoom * d / pinch, 1, 3);
     pinch = d;
   }
 });
-for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => { ptr.delete(e.pointerId); pinch = 0; });
+for (const t of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(t, e => {
+  if (!ptr.delete(e.pointerId)) return;
+  if (t==='pointerup' && tap?.pointerId===e.pointerId &&
+      Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<7) cycleLights();
+  tap = null;
+  pinch = 0;
+});
 canvas.addEventListener('wheel', (e) => { if (drv.on) { e.preventDefault(); drv.zoom = clamp(drv.zoom * Math.exp(-e.deltaY * 0.001), 1, 3); } }, { passive: false });
 
 // przejscie przez krotkie przyciemnienie; stan trzyma adres (#kierowca), wiec dziala tez "wstecz" w telefonie
@@ -212,9 +243,9 @@ resize();
 const info = document.getElementById('load');
 new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
   const car = g.scene;
+  const switches = [];
   if (car.getObjectByName('wneka_f_head_L') && !sil) {
-    front(car);
-    rear(car);
+    switches.push(front(car),rear(car));
     finish(car);
     wheels(car);
     body(car);
@@ -222,10 +253,9 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     seats(car);
     updateClock = dash(car);
     syncClock();
-    consolePanel(car);
-    cabin(car);
+    switches.push(updateClock.setLights,consolePanel(car),cabin(car));
   }
-  let tris = 0;
+  let tris = 0, lining;
   g.scene.traverse((o) => {
     if (!o.isMesh) return;
     tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
@@ -233,7 +263,7 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     if (m.name === 'szyba') { m.transparent = true; m.depthWrite = false; m.envMapIntensity = 1.0; o.renderOrder = 2; }
     if (m.name === 'lakier') { m.envMapIntensity = 1.15; }
     if (m.map) m.map.anisotropy = 8;
-    if (m.name === 'podsufitka') { m.emissive.set(0x9a9a9c); m.emissiveIntensity = 0.28; }   // odbite swiatlo pod dachem
+    if (m.name === 'podsufitka') { lining=m; m.emissive.set(0x9a9a9c); m.emissiveIntensity = 0.28; }   // odbite swiatlo pod dachem
     if (m.name === 'zegary' || m.name === 'radio') { m.emissiveMap = m.map; m.emissive.set(0xffffff); m.emissiveIntensity = 0.7; }
     if (sil) { o.material = new THREE.MeshBasicMaterial({ color: 0x000000 }); if (/^wycieraczka/.test(o.name) || /^wycieraczka/.test(o.parent?.name || '')) o.visible = false; }
   });
@@ -243,6 +273,25 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
   }
   scene.add(g.scene);
   if (!sil && car.getObjectByName('lusterko_wew')) driverMirrors=mirrors(renderer,scene,car,EYE);
+  if (switches.length) {
+    const day=scene.background.clone();
+    const patch=car.getObjectByName('snopy_swiatel');
+    hitsStalk=stalkTarget(car.getObjectByName('manetka_swiatel'),persp,canvas);
+    cycleLights=lightingControls(q, mode => {
+      for (const apply of switches) apply(mode);
+      if (!floor.visible) patch.visible=false;
+      lastDriverPose=null;
+    }, night => {
+      setStudio(night);
+      // MeshBasicMaterial bypasses the studio lights. Match the edge of
+      // the baked floor texture to the current background in linear RGB.
+      const {r,g,b}=scene.background;
+      floor.material.color.setRGB(r/day.r,g/day.g,b/day.b);
+      if (lining) lining.emissiveIntensity=night ? .015 : .28;
+      if (drv.on) driverMirrors?.(true);
+      lastDriverPose=null;
+    });
+  }
   if (info) info.remove();
   window.__tris = tris;
   document.body.classList.add('gotowe');
@@ -257,7 +306,7 @@ function loop() {
   requestAnimationFrame(loop);
   syncClock();
   if (drv.on) {
-    // A static cabin only needs a new frame when the minute changes.
+    // The clock and lighting also invalidate this cached view.
     if (lastDriverPose && drv.yaw===lastDriverPose.yaw &&
         drv.pitch===lastDriverPose.pitch && drv.zoom===lastDriverPose.zoom) return;
     drvApply();
