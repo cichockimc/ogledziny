@@ -10,7 +10,7 @@ Bryła jest zbudowana od zera kodem, bez gotowego modelu. Wymiary główne są k
 z czterorzutowego rysunku wymiarowego. Znaczki nie mają logo ani napisów.
 
 Przycisk „Miejsce kierowcy” (albo adres z `#kierowca`) przenosi do środka; wraca się przyciskiem
-„Na zewnątrz”, klawiszem Esc albo cofnięciem w przeglądarce. „Wizytówka” prowadzi na https://lab.cichocki.co.uk/, skąd jest link z powrotem.
+„Na zewnątrz”, klawiszem Esc albo cofnięciem w przeglądarce. „Lab” prowadzi na https://lab.cichocki.co.uk/, skąd jest link z powrotem.
 
 ## Co zostało sprawdzone
 
