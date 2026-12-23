@@ -1,3 +1,4 @@
+import { steeringWheel } from './steering.js';
 import * as T from './engine.js';
 import { group, material, box, surface, canvasMap, tube, removeNamed } from './parts.js';
 
@@ -116,19 +117,10 @@ function cluster(car, mats) {
 
 function steering(car,mats) {
   const g = frame(car,'kierownica_P10',-.365,.862,22);
-  const grip = material(0x2b292a,.68), pad = material(0x393738,.59);
-  // Moulded rim, slightly thicker at the thumb rests.
-  surface(g,96,16,(u,v)=>{
-    const a = 2*Math.PI*u, b = 2*Math.PI*v;
-    const bulge = 4*Math.exp(-(((Math.sin(a)-.18)/.13)**2));
-    const r = 187 + (15+bulge)*Math.cos(b) - bulge;
-    return [r*Math.cos(a),r*Math.sin(a),16*Math.sin(b)];
-  },grip);
+  const grip = material(0x2b292a,.68);
+  steeringWheel(g);
   box(g,[0,-8,-27],[97,92,57],grip,16);
   for (const side of [-1,1]) {
-    const spoke = box(g,[side*127,-21,-8],[122,39,27],grip,11);
-    spoke.rotation.z = side*.145;
-    box(g,[side*129,-18,5],[54,21,4],mats.ring,1.8).rotation.z = side*.145;
     // Switches behind the wheel. The ends point slightly towards the driver.
     tube(g,[[side*27,4,-71],[side*96,10,-66],[side*142,22,-56],
       [side*170,26,-47]],7,grip,12);
@@ -146,18 +138,6 @@ function steering(car,mats) {
     surface(stalk,1,1,(u,v)=>[(u-.5)*41-side*6,(v-.5)*10,11.8],
       new T.MeshBasicMaterial({map:legend,transparent:true,depthWrite:false}));
   }
-  box(g,[0,-19,1],[177,102,37],grip,17);
-  box(g,[0,-19,13],[166,93,25],pad,12);
-  const logo = canvasMap(512,120,c=>{
-    c.font = 'bold 96px Arial';
-    c.textAlign = 'center';
-    c.fillStyle = '#171616';
-    c.fillText('NISSAN',256,93);
-    c.fillStyle = '#aaa8a5';
-    c.fillText('NISSAN',256,87);
-  });
-  surface(g,1,1,(u,v)=>[(u-.5)*72,(v-.5)*17-15,25.9],
-    new T.MeshBasicMaterial({map:logo,transparent:true,depthWrite:false}));
 }
 
 export function dash(car) {
