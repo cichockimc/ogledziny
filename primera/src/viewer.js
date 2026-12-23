@@ -92,7 +92,15 @@ function setView(name) {
 }
 // ---- widok z fotela kierowcy: kamera stoi w miejscu oczu, przeciaganie obraca glowe, szczypanie / kolko zmienia zblizenie
 const EYE = new THREE.Vector3(0.13, 1.14, 0.36);
-let driverMirrors, lastDriverPose;
+let driverMirrors, lastDriverPose, updateClock, lastMinute;
+function syncClock() {
+  if (!updateClock) return;
+  const now = Date.now(), minute = Math.floor(now/60000);
+  if (minute === lastMinute) return;
+  lastMinute = minute;
+  updateClock(new Date(now));
+  lastDriverPose = null;
+}
 const drv = { on: false, yaw: 0, pitch: -0.31, zoom: 1 };
 let outside = null;                 // zapamietana kamera zewnetrzna
 const clamp = THREE.MathUtils.clamp;
@@ -212,7 +220,8 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     body(car);
     doors(car);
     seats(car);
-    dash(car);
+    updateClock = dash(car);
+    syncClock();
     consolePanel(car);
     cabin(car);
   }
@@ -246,8 +255,9 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
 
 function loop() {
   requestAnimationFrame(loop);
+  syncClock();
   if (drv.on) {
-    // Nothing in the parked cabin animates unless the user looks around.
+    // A static cabin only needs a new frame when the minute changes.
     if (lastDriverPose && drv.yaw===lastDriverPose.yaw &&
         drv.pitch===lastDriverPose.pitch && drv.zoom===lastDriverPose.zoom) return;
     drvApply();
