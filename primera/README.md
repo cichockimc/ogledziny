@@ -1,6 +1,6 @@
 # Primera P10 – podgląd modelu
 
-Roboczy model 3D: Nissan Primera 2.0 D sedan (P10), bordowy metalik, stalowe felgi z kołpakami,
+Roboczy model 3D: Nissan Primera 2.0 D sedan (P10), 1992, bordowy metalik, stalowe felgi z kołpakami,
 czarne zderzaki i lusterka, czarne tablice WSY 521A (wzór 1976).
 
 Strona: https://cichockimc.github.io/ogledziny/primera/
