@@ -1,13 +1,44 @@
 # Primera P10 – podgląd modelu
 
-Roboczy model 3D: Nissan Primera 2.0 D sedan (P10), 1990, bordowy metalik, stalowe felgi z kołpakami,
-szare zderzaki i lusterka, czarne tablice WSY 521A (wzór 1976).
+Roboczy model 3D: Nissan Primera 2.0 D sedan (P10), bordowy metalik, stalowe felgi z kołpakami,
+czarne zderzaki i lusterka, czarne tablice WSY 521A (wzór 1976).
 
 Strona: https://cichockimc.github.io/ogledziny/primera/
 
-To pierwsza wersja poglądowa. Bryła jest zbudowana od zera kodem, bez gotowego modelu: proporcje są
-z rysunku wymiarowego (4400 × 1700 × 1390 mm, rozstaw osi 2550, rozstaw kół 1470/1460), a kształt blach
-i detale są uproszczone. Znaczki nie mają logo.
+Bryła jest zbudowana od zera kodem, bez gotowego modelu. Wymiary główne są katalogowe
+(4400 × 1700 × 1390 mm, rozstaw osi 2550, rozstaw kół 1470/1460), a linie nadwozia odczytane
+z czterorzutowego rysunku wymiarowego. Znaczki nie mają logo ani napisów.
+
+## Co zostało sprawdzone
+
+Model był porównywany z rysunkiem po każdym etapie pracy. Kryterium: średnio do 8 mm i 95% punktów
+do 20 mm dla obrysów, do 15 mm dla pojedynczych linii.
+
+| Obrys | średnio | 95% punktów | najwięcej |
+|---|---|---|---|
+| z boku | 4,4 mm | 12 mm | 39 mm |
+| z góry | 5,8 mm | 16 mm | 38 mm |
+| z przodu | 4,6 mm | 13 mm | 20 mm |
+| z tyłu | 5,7 mm | 16 mm | 28 mm |
+
+| Linie i detale | pozycji | średnio | najwięcej |
+|---|---|---|---|
+| szyby, słupki, drzwi | 53 | 2,4 mm | 10 mm |
+| przód: lampy, atrapa, zderzak | 32 | 4,4 mm | 12 mm |
+| tył: lampy, klapa, zderzak | 31 | 3,0 mm | 12 mm |
+| koła, nadkola, detale boczne | 34 | 3,2 mm | 14 mm |
+
+Surowe wyniki są w `pomiary/`. Ograniczenia tego sprawdzenia:
+
+- Tabele porównują model z tym samym rysunkiem, z którego brane były wymiary. Sprawdzają wykonanie,
+  nie sam rysunek.
+- Rzuty rysunku nie zgadzają się ze sobą co do 1–4% (każdy jest osobno skalowany do wymiarów
+  katalogowych), a lewa i prawa strona różnią się o 6–9 mm. Dokładniej niż ok. 20 mm rysunek nie pozwala.
+- Największe odchyłki obrysów wypadają na lusterkach (rzuty z góry, przodu i tyłu) i przy styku opon
+  z podłożem (rzut z boku).
+- Rozstaw osi jest katalogowy (2550 mm); z rysunku wychodzi 2563 mm.
+- Wzór kołpaków jest umowny, rysunek go nie pokazuje.
+- Strona była sprawdzana w Chrome na komputerze i w oknie o rozmiarze telefonu, nie na fizycznym telefonie.
 
 ## Pliki
 
@@ -16,6 +47,10 @@ i detale są uproszczone. Znaczki nie mają logo.
 - `src/plate.py` – tekstura tablicy rejestracyjnej (cairo)
 - `src/viewer.js`, `src/index.dev.html` – źródło strony
 - `src/shot.cjs` – zrzuty kontrolne w headless Chrome
+- `src/measure.py`, `src/overlay.py`, `src/probe.py`, `src/table5.py`…`table8.py`, `src/check_grid.py` –
+  pomiary względem rysunku. Wymagają pliku `ref/rysunek.jpg`, którego nie ma w repozytorium
+  (rysunek nie jest mój).
+- `pomiary/` – wyniki pomiarów
 
 ## Budowanie
 
@@ -30,3 +65,4 @@ npx gltf-transform meshopt out/primera_raw.glb ../primera.glb
 ```
 
 `?dbg&view=fl|rr|side|front|rear|top|plate|wheel` wyłącza pętlę renderowania i ustawia kamerę (do zrzutów).
+`?cam=x,y,z&tgt=x,y,z` ustawia dowolne zbliżenie.

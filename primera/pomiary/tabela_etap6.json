@@ -1,0 +1,194 @@
+[
+ {
+  "element": "reflektor: krawedz wewnetrzna (y)",
+  "rysunek": 314,
+  "model": 308,
+  "roznica": -5
+ },
+ {
+  "element": "reflektor / kierunkowskaz: podzial (y)",
+  "rysunek": 652,
+  "model": 650,
+  "roznica": -2
+ },
+ {
+  "element": "kierunkowskaz: krawedz zewnetrzna (y)",
+  "rysunek": 750,
+  "model": 757,
+  "roznica": 6
+ },
+ {
+  "element": "lampy: dolna krawedz (z)",
+  "rysunek": 551,
+  "model": 555,
+  "roznica": 4
+ },
+ {
+  "element": "lampy: gorna krawedz (z)",
+  "rysunek": 672,
+  "model": 678,
+  "roznica": 6
+ },
+ {
+  "element": "atrapa: krawedz zewnetrzna (y)",
+  "rysunek": 282,
+  "model": 287,
+  "roznica": 5
+ },
+ {
+  "element": "atrapa: dolna krawedz (z)",
+  "rysunek": 554,
+  "model": 562,
+  "roznica": 8
+ },
+ {
+  "element": "atrapa: gorna krawedz (z)",
+  "rysunek": 611,
+  "model": 617,
+  "roznica": 6
+ },
+ {
+  "element": "wlot narozny: krawedz wewnetrzna (y)",
+  "rysunek": 477,
+  "model": 474,
+  "roznica": -3
+ },
+ {
+  "element": "wlot narozny: krawedz zewnetrzna (y)",
+  "rysunek": 717,
+  "model": 717,
+  "roznica": 0
+ },
+ {
+  "element": "wlot narozny: dol (z)",
+  "rysunek": 245,
+  "model": 255,
+  "roznica": 10
+ },
+ {
+  "element": "wlot narozny: gora (z)",
+  "rysunek": 364,
+  "model": 355,
+  "roznica": -9
+ },
+ {
+  "element": "wlot srodkowy: krawedz boczna (y)",
+  "rysunek": 323,
+  "model": 329,
+  "roznica": 7
+ },
+ {
+  "element": "wlot srodkowy: dol (z)",
+  "rysunek": 285,
+  "model": 276,
+  "roznica": -9
+ },
+ {
+  "element": "wlot srodkowy: gora (z)",
+  "rysunek": 338,
+  "model": 350,
+  "roznica": 12
+ },
+ {
+  "element": "zderzak: gorna krawedz czola (z)",
+  "rysunek": 504,
+  "model": 506,
+  "roznica": 2
+ },
+ {
+  "element": "zderzak: dolna krawedz czola (z)",
+  "rysunek": 388,
+  "model": 400,
+  "roznica": 12
+ },
+ {
+  "element": "profil czola w osi auta, z=230 (x)",
+  "rysunek": 66,
+  "model": 67,
+  "roznica": 1
+ },
+ {
+  "element": "profil czola w osi auta, z=330 (x)",
+  "rysunek": 56,
+  "model": 52,
+  "roznica": -4
+ },
+ {
+  "element": "profil czola w osi auta, z=360 (x)",
+  "rysunek": 34,
+  "model": 36,
+  "roznica": 2
+ },
+ {
+  "element": "profil czola w osi auta, z=450 (x)",
+  "rysunek": -1,
+  "model": 2,
+  "roznica": 3
+ },
+ {
+  "element": "profil czola w osi auta, z=540 (x)",
+  "rysunek": 56,
+  "model": 54,
+  "roznica": -2
+ },
+ {
+  "element": "profil czola w osi auta, z=580 (x)",
+  "rysunek": 58,
+  "model": 60,
+  "roznica": 2
+ },
+ {
+  "element": "profil czola w osi auta, z=620 (x)",
+  "rysunek": 69,
+  "model": 70,
+  "roznica": 1
+ },
+ {
+  "element": "profil czola w osi auta, z=660 (x)",
+  "rysunek": 86,
+  "model": 90,
+  "roznica": 4
+ },
+ {
+  "element": "profil czola w osi auta, z=700 (x)",
+  "rysunek": 117,
+  "model": 119,
+  "roznica": 2
+ },
+ {
+  "element": "profil czola w osi auta, z=730 (x)",
+  "rysunek": 165,
+  "model": 172,
+  "roznica": 7
+ },
+ {
+  "element": "obrys zderzaka z gory, y=300 (x)",
+  "rysunek": 18,
+  "model": 18,
+  "roznica": 0
+ },
+ {
+  "element": "obrys zderzaka z gory, y=450 (x)",
+  "rysunek": 41,
+  "model": 43,
+  "roznica": 2
+ },
+ {
+  "element": "obrys zderzaka z gory, y=600 (x)",
+  "rysunek": 83,
+  "model": 83,
+  "roznica": 0
+ },
+ {
+  "element": "obrys zderzaka z gory, y=700 (x)",
+  "rysunek": 132,
+  "model": 133,
+  "roznica": 0
+ },
+ {
+  "element": "obrys zderzaka z gory, y=750 (x)",
+  "rysunek": 205,
+  "model": 199,
+  "roznica": -6
+ }
+]

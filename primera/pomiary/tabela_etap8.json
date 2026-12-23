@@ -1,0 +1,206 @@
+[
+ {
+  "element": "nadkole przednie: krawedz pod katem 25 st. (promien)",
+  "rysunek": 368,
+  "model": 369,
+  "roznica": 1
+ },
+ {
+  "element": "nadkole przednie: krawedz pod katem 55 st. (promien)",
+  "rysunek": 384,
+  "model": 378,
+  "roznica": -5
+ },
+ {
+  "element": "nadkole przednie: krawedz pod katem 90 st. (promien)",
+  "rysunek": 382,
+  "model": 382,
+  "roznica": 0
+ },
+ {
+  "element": "nadkole przednie: krawedz pod katem 125 st. (promien)",
+  "rysunek": 390,
+  "model": 376,
+  "roznica": -14
+ },
+ {
+  "element": "nadkole przednie: krawedz pod katem 155 st. (promien)",
+  "rysunek": 365,
+  "model": 365,
+  "roznica": 0
+ },
+ {
+  "element": "opona przednie: gora (z)",
+  "rysunek": 567,
+  "model": 572,
+  "roznica": 5
+ },
+ {
+  "element": "nadkole tylne: krawedz pod katem 25 st. (promien)",
+  "rysunek": 354,
+  "model": 362,
+  "roznica": 8
+ },
+ {
+  "element": "nadkole tylne: krawedz pod katem 55 st. (promien)",
+  "rysunek": 361,
+  "model": 356,
+  "roznica": -5
+ },
+ {
+  "element": "nadkole tylne: krawedz pod katem 90 st. (promien)",
+  "rysunek": 351,
+  "model": 353,
+  "roznica": 2
+ },
+ {
+  "element": "nadkole tylne: krawedz pod katem 125 st. (promien)",
+  "rysunek": 363,
+  "model": 358,
+  "roznica": -5
+ },
+ {
+  "element": "nadkole tylne: krawedz pod katem 155 st. (promien)",
+  "rysunek": 361,
+  "model": 366,
+  "roznica": 5
+ },
+ {
+  "element": "opona tylne: gora (z)",
+  "rysunek": 570,
+  "model": 572,
+  "roznica": 2
+ },
+ {
+  "element": "os przednia (x)",
+  "rysunek": 866,
+  "model": 868,
+  "roznica": 2
+ },
+ {
+  "element": "os tylna (x)",
+  "rysunek": 3429,
+  "model": 3418,
+  "roznica": -11
+ },
+ {
+  "element": "klamka przednia: przod (x)",
+  "rysunek": 2217,
+  "model": 2218,
+  "roznica": 1
+ },
+ {
+  "element": "klamka przednia: tyl (x)",
+  "rysunek": 2363,
+  "model": 2370,
+  "roznica": 7
+ },
+ {
+  "element": "klamka przednia: dol (z)",
+  "rysunek": 764,
+  "model": 766,
+  "roznica": 2
+ },
+ {
+  "element": "klamka przednia: gora (z)",
+  "rysunek": 840,
+  "model": 840,
+  "roznica": 0
+ },
+ {
+  "element": "klamka tylna: przod (x)",
+  "rysunek": 3133,
+  "model": 3136,
+  "roznica": 3
+ },
+ {
+  "element": "klamka tylna: tyl (x)",
+  "rysunek": 3280,
+  "model": 3288,
+  "roznica": 8
+ },
+ {
+  "element": "klamka tylna: dol (z)",
+  "rysunek": 777,
+  "model": 777,
+  "roznica": 0
+ },
+ {
+  "element": "klamka tylna: gora (z)",
+  "rysunek": 853,
+  "model": 851,
+  "roznica": -2
+ },
+ {
+  "element": "klapka wlewu: przod (x)",
+  "rysunek": 3574,
+  "model": 3575,
+  "roznica": 1
+ },
+ {
+  "element": "klapka wlewu: tyl (x)",
+  "rysunek": 3766,
+  "model": 3765,
+  "roznica": -1
+ },
+ {
+  "element": "klapka wlewu: dol (z)",
+  "rysunek": 678,
+  "model": 677,
+  "roznica": -1
+ },
+ {
+  "element": "klapka wlewu: gora (z)",
+  "rysunek": 821,
+  "model": 821,
+  "roznica": 0
+ },
+ {
+  "element": "kierunkowskaz boczny: przod (x)",
+  "rysunek": 1135,
+  "model": 1138,
+  "roznica": 2
+ },
+ {
+  "element": "kierunkowskaz boczny: tyl (x)",
+  "rysunek": 1234,
+  "model": 1232,
+  "roznica": -1
+ },
+ {
+  "element": "kierunkowskaz boczny: dol (z)",
+  "rysunek": 621,
+  "model": 621,
+  "roznica": 0
+ },
+ {
+  "element": "kierunkowskaz boczny: gora (z)",
+  "rysunek": 659,
+  "model": 659,
+  "roznica": 0
+ },
+ {
+  "element": "listwa boczna: dol (z)",
+  "rysunek": 468,
+  "model": 464,
+  "roznica": -4
+ },
+ {
+  "element": "listwa boczna: gora (z)",
+  "rysunek": 525,
+  "model": 528,
+  "roznica": 3
+ },
+ {
+  "element": "przetloczenie nad listwa (z)",
+  "rysunek": 550,
+  "model": 548,
+  "roznica": -2
+ },
+ {
+  "element": "dolna krawedz drzwi (z)",
+  "rysunek": 286,
+  "model": 283,
+  "roznica": -3
+ }
+]

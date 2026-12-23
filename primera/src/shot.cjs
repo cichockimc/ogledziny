@@ -1,4 +1,6 @@
-// Zrzuty podgladu w headless Chrome (SwiftShader). Uzycie: node gen/shot.cjs <port> <outdir> <view[:ortho]>... [--size=WxH]
+// Zrzuty podgladu w headless Chrome (SwiftShader).
+// Uzycie: node gen/shot.cjs <port> <outdir> <spec>... [--size=WxH] [--model=plik.glb]
+// spec: "fl" (widok perspektywiczny), "side:ortho", albo "nazwa@query" (np. "sil_side@sil&o=side")
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 (async () => {
   const args = process.argv.slice(2);
@@ -14,14 +16,15 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: size[0], height: size[1] } });
   p.on('pageerror', (e) => console.log('PAGEERR', e.message));
-  p.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text()); });
   for (const v of views) {
-    const [name, mode] = v.split(':');
-    await p.goto(`http://localhost:${port}/index.html?dbg&view=${name}${mode === 'ortho' ? '&ortho' : ''}&model=${model}&t=${Date.now()}`);
-    await p.waitForFunction('window.done', null, { timeout: 60000 });
+    let name, query, ext = 'jpg';
+    if (v.includes('@')) { [name, query] = v.split('@'); ext = 'png'; }
+    else { const [n, mode] = v.split(':'); name = n + (mode ? '_' + mode : ''); query = `view=${n}${mode === 'ortho' ? '&ortho' : ''}`; }
+    await p.goto(`http://localhost:${port}/index.html?dbg&${query}&model=${model}&t=${Date.now()}`);
+    await p.waitForFunction('window.done', null, { timeout: 90000 });
     const d = await p.evaluate('window.done');
     if (d.err) { console.log('ERR', d.err); continue; }
-    await p.screenshot({ path: `${out}/${name}${mode ? '_' + mode : ''}.jpg`, type: 'jpeg', quality: 86 });
+    await p.screenshot(ext === 'png' ? { path: `${out}/${name}.png` } : { path: `${out}/${name}.jpg`, type: 'jpeg', quality: 86 });
     console.log(name, JSON.stringify(d));
   }
   await b.close();

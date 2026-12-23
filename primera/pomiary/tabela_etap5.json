@@ -1,0 +1,320 @@
+[
+ {
+  "linia": "dolna krawedz szyb, x=1500",
+  "rysunek": 863,
+  "model": 863,
+  "roznica": 1
+ },
+ {
+  "linia": "dolna krawedz szyb, x=1950",
+  "rysunek": 871,
+  "model": 872,
+  "roznica": 1
+ },
+ {
+  "linia": "dolna krawedz szyb, x=2100",
+  "rysunek": 877,
+  "model": 875,
+  "roznica": -1
+ },
+ {
+  "linia": "dolna krawedz szyb, x=2500",
+  "rysunek": 885,
+  "model": 884,
+  "roznica": -1
+ },
+ {
+  "linia": "dolna krawedz szyb, x=2900",
+  "rysunek": 892,
+  "model": 893,
+  "roznica": 1
+ },
+ {
+  "linia": "dolna krawedz szyb, x=3250",
+  "rysunek": 900,
+  "model": 900,
+  "roznica": 0
+ },
+ {
+  "linia": "gorna krawedz szyb, x=1700",
+  "rysunek": 1122,
+  "model": 1124,
+  "roznica": 2
+ },
+ {
+  "linia": "gorna krawedz szyb, x=1900",
+  "rysunek": 1248,
+  "model": 1248,
+  "roznica": 0
+ },
+ {
+  "linia": "gorna krawedz szyb, x=2200",
+  "rysunek": 1300,
+  "model": 1301,
+  "roznica": 1
+ },
+ {
+  "linia": "gorna krawedz szyb, x=2500",
+  "rysunek": 1315,
+  "model": 1315,
+  "roznica": -1
+ },
+ {
+  "linia": "gorna krawedz szyb, x=2800",
+  "rysunek": 1314,
+  "model": 1311,
+  "roznica": -4
+ },
+ {
+  "linia": "slupek A / rynienka / slupek C, x=1500",
+  "rysunek": 1052,
+  "model": 1052,
+  "roznica": 0
+ },
+ {
+  "linia": "slupek A / rynienka / slupek C, x=1700",
+  "rysunek": 1180,
+  "model": 1180,
+  "roznica": -1
+ },
+ {
+  "linia": "slupek A / rynienka / slupek C, x=2000",
+  "rysunek": 1317,
+  "model": 1317,
+  "roznica": 0
+ },
+ {
+  "linia": "slupek A / rynienka / slupek C, x=2500",
+  "rysunek": 1352,
+  "model": 1352,
+  "roznica": 0
+ },
+ {
+  "linia": "slupek A / rynienka / slupek C, x=3000",
+  "rysunek": 1332,
+  "model": 1332,
+  "roznica": 0
+ },
+ {
+  "linia": "slupek A / rynienka / slupek C, x=3300",
+  "rysunek": 1223,
+  "model": 1222,
+  "roznica": -1
+ },
+ {
+  "linia": "slupek A / rynienka / slupek C, x=3500",
+  "rysunek": 1099,
+  "model": 1099,
+  "roznica": 1
+ },
+ {
+  "linia": "slupek A / rynienka / slupek C, x=3650",
+  "rysunek": 1006,
+  "model": 1007,
+  "roznica": 1
+ },
+ {
+  "linia": "slupek B - przednia krawedz, z=950",
+  "rysunek": 2382,
+  "model": 2382,
+  "roznica": 0
+ },
+ {
+  "linia": "slupek B - przednia krawedz, z=1100",
+  "rysunek": 2417,
+  "model": 2421,
+  "roznica": 4
+ },
+ {
+  "linia": "slupek B - przednia krawedz, z=1220",
+  "rysunek": 2450,
+  "model": 2452,
+  "roznica": 2
+ },
+ {
+  "linia": "szczelina drzwi w slupku B, z=950",
+  "rysunek": 2450,
+  "model": 2444,
+  "roznica": -6
+ },
+ {
+  "linia": "szczelina drzwi w slupku B, z=1100",
+  "rysunek": 2488,
+  "model": 2479,
+  "roznica": -8
+ },
+ {
+  "linia": "szczelina drzwi w slupku B, z=1220",
+  "rysunek": 2508,
+  "model": 2508,
+  "roznica": 0
+ },
+ {
+  "linia": "slupek B - tylna krawedz, z=950",
+  "rysunek": 2529,
+  "model": 2529,
+  "roznica": 0
+ },
+ {
+  "linia": "slupek B - tylna krawedz, z=1100",
+  "rysunek": 2557,
+  "model": 2558,
+  "roznica": 1
+ },
+ {
+  "linia": "slupek B - tylna krawedz, z=1220",
+  "rysunek": 2578,
+  "model": 2581,
+  "roznica": 2
+ },
+ {
+  "linia": "listwa dzielaca szybe, z=950",
+  "rysunek": 3075,
+  "model": 3069,
+  "roznica": -5
+ },
+ {
+  "linia": "listwa dzielaca szybe, z=1100",
+  "rysunek": 3047,
+  "model": 3042,
+  "roznica": -5
+ },
+ {
+  "linia": "listwa dzielaca szybe, z=1220",
+  "rysunek": 3020,
+  "model": 3016,
+  "roznica": -4
+ },
+ {
+  "linia": "tylna krawedz malej szybki, z=950",
+  "rysunek": 3300,
+  "model": 3297,
+  "roznica": -3
+ },
+ {
+  "linia": "tylna krawedz malej szybki, z=1100",
+  "rysunek": 3290,
+  "model": 3284,
+  "roznica": -6
+ },
+ {
+  "linia": "tylna krawedz malej szybki, z=1220",
+  "rysunek": 3140,
+  "model": 3130,
+  "roznica": -10
+ },
+ {
+  "linia": "tylna krawedz tylnych drzwi, z=950",
+  "rysunek": 3382,
+  "model": 3384,
+  "roznica": 1
+ },
+ {
+  "linia": "tylna krawedz tylnych drzwi, z=1100",
+  "rysunek": 3361,
+  "model": 3358,
+  "roznica": -4
+ },
+ {
+  "linia": "tylna krawedz tylnych drzwi, z=1220",
+  "rysunek": 3219,
+  "model": 3214,
+  "roznica": -5
+ },
+ {
+  "linia": "tylne drzwi pod linia szyb, z=850",
+  "rysunek": 3368,
+  "model": 3365,
+  "roznica": -3
+ },
+ {
+  "linia": "tylne drzwi pod linia szyb, z=700",
+  "rysunek": 3308,
+  "model": 3305,
+  "roznica": -2
+ },
+ {
+  "linia": "tylne drzwi pod linia szyb, z=500",
+  "rysunek": 3107,
+  "model": 3113,
+  "roznica": 6
+ },
+ {
+  "linia": "tylne drzwi pod linia szyb, z=380",
+  "rysunek": 3064,
+  "model": 3064,
+  "roznica": 0
+ },
+ {
+  "linia": "szczelina miedzy drzwiami, z=800",
+  "rysunek": 2416,
+  "model": 2417,
+  "roznica": 1
+ },
+ {
+  "linia": "przednia krawedz przednich drzwi, z=800",
+  "rysunek": 1290,
+  "model": 1283,
+  "roznica": -7
+ },
+ {
+  "linia": "szczelina miedzy drzwiami, z=600",
+  "rysunek": 2400,
+  "model": 2400,
+  "roznica": 1
+ },
+ {
+  "linia": "przednia krawedz przednich drzwi, z=600",
+  "rysunek": 1277,
+  "model": 1283,
+  "roznica": 6
+ },
+ {
+  "linia": "szczelina miedzy drzwiami, z=400",
+  "rysunek": 2408,
+  "model": 2411,
+  "roznica": 3
+ },
+ {
+  "linia": "przednia krawedz przednich drzwi, z=400",
+  "rysunek": 1289,
+  "model": 1283,
+  "roznica": -6
+ },
+ {
+  "linia": "przetloczenie pod klamkami, x=1500",
+  "rysunek": 722,
+  "model": 720,
+  "roznica": -2
+ },
+ {
+  "linia": "przetloczenie pod klamkami, x=2500",
+  "rysunek": 735,
+  "model": 737,
+  "roznica": 2
+ },
+ {
+  "linia": "przetloczenie pod klamkami, x=3300",
+  "rysunek": 750,
+  "model": 752,
+  "roznica": 2
+ },
+ {
+  "linia": "bark tylnego blotnika, x=3600",
+  "rysunek": 902,
+  "model": 901,
+  "roznica": 0
+ },
+ {
+  "linia": "bark tylnego blotnika, x=3900",
+  "rysunek": 904,
+  "model": 903,
+  "roznica": -1
+ },
+ {
+  "linia": "bark tylnego blotnika, x=4200",
+  "rysunek": 906,
+  "model": 906,
+  "roznica": 0
+ }
+]

@@ -1,0 +1,188 @@
+[
+ {
+  "element": "lampa: krawedz wewnetrzna (y)",
+  "rysunek": 330,
+  "model": 320,
+  "roznica": -10
+ },
+ {
+  "element": "lampa: krawedz zewnetrzna w widoku z tylu (y)",
+  "rysunek": 760,
+  "model": 758,
+  "roznica": -2
+ },
+ {
+  "element": "lampa: dol (z)",
+  "rysunek": 631,
+  "model": 632,
+  "roznica": 1
+ },
+ {
+  "element": "lampa: podzial czerwone / pomaranczowe (z)",
+  "rysunek": 739,
+  "model": 733,
+  "roznica": -6
+ },
+ {
+  "element": "lampa: gora (z)",
+  "rysunek": 826,
+  "model": 826,
+  "roznica": 0
+ },
+ {
+  "element": "lampa: czubek na boku (x)",
+  "rysunek": 4203,
+  "model": 4204,
+  "roznica": 1
+ },
+ {
+  "element": "lampa cofania: krawedz wewnetrzna (y)",
+  "rysunek": 378,
+  "model": 372,
+  "roznica": -6
+ },
+ {
+  "element": "lampa cofania: krawedz zewnetrzna (y)",
+  "rysunek": 528,
+  "model": 516,
+  "roznica": -12
+ },
+ {
+  "element": "krawedz klapy, z=562 (y)",
+  "rysunek": 518,
+  "model": 518,
+  "roznica": 0
+ },
+ {
+  "element": "krawedz klapy, z=640 (y)",
+  "rysunek": 549,
+  "model": 550,
+  "roznica": 1
+ },
+ {
+  "element": "krawedz klapy, z=720 (y)",
+  "rysunek": 581,
+  "model": 581,
+  "roznica": 0
+ },
+ {
+  "element": "krawedz klapy, z=800 (y)",
+  "rysunek": 604,
+  "model": 603,
+  "roznica": -1
+ },
+ {
+  "element": "krawedz klapy, z=870 (y)",
+  "rysunek": 614,
+  "model": 615,
+  "roznica": 1
+ },
+ {
+  "element": "wneka tablicy: krawedz boczna (y)",
+  "rysunek": 275,
+  "model": 275,
+  "roznica": 0
+ },
+ {
+  "element": "zderzak: gorna krawedz czola (z)",
+  "rysunek": 539,
+  "model": 538,
+  "roznica": -1
+ },
+ {
+  "element": "zderzak: polka przy scianie (z)",
+  "rysunek": 542,
+  "model": 548,
+  "roznica": 6
+ },
+ {
+  "element": "profil tylu w osi auta, z=300 (x)",
+  "rysunek": 4331,
+  "model": 4330,
+  "roznica": -1
+ },
+ {
+  "element": "profil tylu w osi auta, z=380 (x)",
+  "rysunek": 4372,
+  "model": 4373,
+  "roznica": 1
+ },
+ {
+  "element": "profil tylu w osi auta, z=500 (x)",
+  "rysunek": 4401,
+  "model": 4400,
+  "roznica": -1
+ },
+ {
+  "element": "profil tylu w osi auta, z=560 (x)",
+  "rysunek": 4328,
+  "model": 4329,
+  "roznica": 1
+ },
+ {
+  "element": "profil tylu w osi auta, z=640 (x)",
+  "rysunek": 4326,
+  "model": 4332,
+  "roznica": 6
+ },
+ {
+  "element": "profil tylu w osi auta, z=760 (x)",
+  "rysunek": 4334,
+  "model": 4337,
+  "roznica": 3
+ },
+ {
+  "element": "profil tylu w osi auta, z=860 (x)",
+  "rysunek": 4351,
+  "model": 4344,
+  "roznica": -7
+ },
+ {
+  "element": "profil tylu w osi auta, z=900 (x)",
+  "rysunek": 4344,
+  "model": 4339,
+  "roznica": -5
+ },
+ {
+  "element": "profil tylu w osi auta, z=940 (x)",
+  "rysunek": 4334,
+  "model": 4332,
+  "roznica": -2
+ },
+ {
+  "element": "profil tylu w osi auta, z=975 (x)",
+  "rysunek": 4292,
+  "model": 4282,
+  "roznica": -10
+ },
+ {
+  "element": "obrys zderzaka z gory, y=300 (x)",
+  "rysunek": 4399,
+  "model": 4399,
+  "roznica": 0
+ },
+ {
+  "element": "obrys zderzaka z gory, y=500 (x)",
+  "rysunek": 4391,
+  "model": 4389,
+  "roznica": -2
+ },
+ {
+  "element": "obrys zderzaka z gory, y=650 (x)",
+  "rysunek": 4378,
+  "model": 4378,
+  "roznica": -1
+ },
+ {
+  "element": "obrys zderzaka z gory, y=725 (x)",
+  "rysunek": 4348,
+  "model": 4349,
+  "roznica": 1
+ },
+ {
+  "element": "obrys zderzaka z gory, y=750 (x)",
+  "rysunek": 4308,
+  "model": 4311,
+  "roznica": 2
+ }
+]

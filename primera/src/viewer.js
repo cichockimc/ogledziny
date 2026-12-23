@@ -7,13 +7,16 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 const q = new URLSearchParams(location.search);
 const dbg = q.has('dbg');
 const view = q.get('view') || 'fl';
+const sil = q.has('sil');          // tryb pomiarowy: czarna sylwetka na bialym tle
+const oview = q.get('o');           // dokladny rzut prostokatny: side | front | rear | top
 const MODEL = q.get('model') || ('primera.glb?v=' + (window.__BUILD || '0'));
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dbg ? 1 : 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+// odwzorowanie tonow 'neutral' nie wyplukuje nasyconego lakieru tak jak ACES
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -31,7 +34,7 @@ function studioEnv() {
       let v = cy > 0 ? 0.09 + 0.42 * Math.pow(1 - cy, 3) : 0.035 + 0.30 * Math.exp(cy * 9);
       if (cy > 0.05) {
         const px = cx / cy, pz = cz / cy;
-        v += 5.5 * (1 - ss(1.5, 3.4, Math.abs(px))) * (1 - ss(0.25, 1.05, Math.abs(pz)));
+        v += 3.4 * (1 - ss(1.5, 3.4, Math.abs(px))) * (1 - ss(0.25, 1.05, Math.abs(pz)));
       }
       if (Math.abs(cz) > 0.05) {
         const t = 4.5 / Math.abs(cz), hx = cx * t, hy = cy * t;
@@ -86,6 +89,8 @@ shadow.rotation.x = -Math.PI / 2;
 shadow.scale.set(5.3, 2.5, 1);
 shadow.position.y = 0.001;
 scene.add(shadow);
+if (sil || q.has('nofloor')) { floor.visible = false; shadow.visible = false; }
+if (sil) { scene.background = new THREE.Color(0xffffff); const cap = document.getElementById('cap'); if (cap) cap.style.display = 'none'; }
 
 const persp = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
 let camera = persp;
@@ -115,6 +120,15 @@ function fitDist() {
   return Math.max(7.6, 2.5 / Math.tan(hf / 2));
 }
 function setView(name) {
+  if (q.has('cam')) {
+    // zblizenie do kontroli detali: ?cam=x,y,z&tgt=x,y,z (uklad sceny: przod auta w strone -X, Y w gore)
+    const c = q.get('cam').split(',').map(Number), t = (q.get('tgt') || '0,0.62,0').split(',').map(Number);
+    persp.position.set(c[0], c[1], c[2]);
+    controls.target.set(t[0], t[1], t[2]);
+    controls.minDistance = 0.3;
+    controls.update();
+    return;
+  }
   const v = VIEWS[name] || VIEWS.fl;
   persp.position.set(v[0], v[1], v[2]);
   if (name === 'plate') controls.target.set(-2.2, 0.39, 0);
@@ -137,11 +151,17 @@ function resize() {
   // na waskim ekranie w pionie auto musi sie miescic na szerokosc
   persp.fov = w / h < 1 ? 42 : 30;
   persp.updateProjectionMatrix();
-  if (q.has('ortho')) {
+  if (q.has('ortho') || oview) {
     const half = 2.6, a = w / h;
     ortho = new THREE.OrthographicCamera(-half, half, half / a, -half / a, 0.1, 60);
-    ortho.position.copy(persp.position);
-    ortho.lookAt(q.get('view') === 'top' ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(0, 0.7, 0));
+    if (oview === 'top') { ortho.position.set(0, 12, 0); ortho.up.set(0, 0, -1); ortho.lookAt(0, 0, 0); }
+    else if (oview) {
+      const P = { side: [0, 0.7, 12], front: [-12, 0.7, 0], rear: [12, 0.7, 0] }[oview];
+      ortho.position.set(P[0], P[1], P[2]); ortho.lookAt(0, 0.7, 0);
+    } else {
+      ortho.position.copy(persp.position);
+      ortho.lookAt(q.get('view') === 'top' ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(0, 0.7, 0));
+    }
     camera = ortho;
   }
 }
@@ -160,6 +180,7 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     if (m.name === 'szyba') { m.transparent = true; m.depthWrite = false; m.envMapIntensity = 1.0; o.renderOrder = 2; }
     if (m.name === 'lakier') { m.envMapIntensity = 1.15; }
     if (m.map) m.map.anisotropy = 8;
+    if (sil) { o.material = new THREE.MeshBasicMaterial({ color: 0x000000 }); if (/^wycieraczka/.test(o.name) || /^wycieraczka/.test(o.parent?.name || '')) o.visible = false; }
   });
   scene.add(g.scene);
   if (info) info.remove();
