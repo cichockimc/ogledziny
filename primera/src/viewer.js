@@ -1,3 +1,6 @@
+import { front } from './front.js';
+import { rear } from './rear.js';
+import { finish } from './finish.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -249,6 +252,12 @@ resize();
 
 const info = document.getElementById('load');
 new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
+  const car = g.scene;
+  if (car.getObjectByName('wneka_f_head_L') && !sil) {
+    front(car);
+    rear(car);
+    finish(car);
+  }
   let tris = 0;
   g.scene.traverse((o) => {
     if (!o.isMesh) return;
@@ -279,3 +288,4 @@ function loop() {
 }
 window.__drv = drv;
 window.__render = (name) => { setView(name); resize(); renderer.render(scene, camera); };
+
