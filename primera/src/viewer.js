@@ -106,7 +106,7 @@ const VIEWS = {
   fl: [-5.6, 1.75, 5.0], fr: [-5.6, 1.75, -5.0], rl: [5.8, 1.9, 4.8], rr: [5.8, 1.9, -4.8],
   side: [0, 0.9, 9.5], side2: [0, 0.9, -9.5], front: [-9, 0.85, 0], rear: [9, 0.85, 0], top: [0, 12, 0.001],
   low: [-4.6, 0.55, 3.2], hi: [-4.5, 4.2, 4.6], plate: [-2.9, 0.42, 0.25], plateR: [2.95, 0.78, 0.3],
-  wheel: [-1.75, 0.45, 2.2],
+  wheel: [-1.75, 0.45, 2.2], eyeF: [-4.6, 1.45, 2.3], eyeR: [4.4, 1.6, 3.4], eyeS: [-2.6, 1.35, 6.2],
 };
 function fitDist() {
   // odleglosc, przy ktorej auto (ok. 5.4 m po przekatnej) miesci sie na szerokosc ekranu
