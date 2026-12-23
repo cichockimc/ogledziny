@@ -4478,6 +4478,433 @@ function canvasMap(w,h,draw,color=true) {
 return {group,material,mesh,removeNamed,surface,box,tube,canvasMap};
 })();
 
+modules["body.js"] = (()=>{
+
+const { group, material, surface, tube, removeNamed } = modules["parts.js"];
+
+// The inset glass and the shell share the same asymmetric perimeter.
+// Local +X is the viewing side. Angles differ because the seat is on the left.
+function mirror(car, sign) {
+  const suffix = sign > 0 ? 'L' : 'P';
+  removeNamed(car, 'lusterko_'+suffix, 'lusterko_szklo_'+suffix, 'lusterko_stopa_'+suffix);
+  const mount=group(car,'lusterko_'+suffix);
+  mount.position.set(-.605,.945,sign*.869);
+  mount.scale.z=sign;
+  const casing=material(0x292a2e,.43,.04,{side:T.DoubleSide});
+  const lip=material(0x111316,.54,0,{side:T.DoubleSide});
+  const mirror=material(0xe0e5e8,.06,.95,{side:T.DoubleSide});
+  const cup=group(mount,'obudowa_'+suffix);
+  cup.rotation.y=sign>0 ? .284 : .456;
+  cup.rotation.z=.08;
+  const power=t=>Math.sign(t)*Math.pow(Math.abs(t),.49);
+  const shape=(u,s,x)=>{
+    const a=turn*u, width=power(Math.sin(a)), height=power(Math.cos(a));
+    return [x,s*(.056*height-.004*width-.004*width*width),s*(.095*width+.008*height-.004)];
+  };
+  const turn=Math.PI*2;
+  function rings(profile,m) {
+    return surface(cup,64,profile.length-1,(u,v)=>shape(u,...profile[Math.round(v*(profile.length-1))]),m);
+  }
+  rings([[.001,-.067],[.27,-.065],[.51,-.060],[.72,-.052],[.85,-.043],
+    [.94,-.030],[.99,-.013],[1,.007],[.997,.022],[.98,.029],[.965,.031],[.935,.031]],casing);
+  rings([[.937,.031],[.918,.029],[.898,.025],[.893,.017],[.865,.016],[.85,.021],[.828,.022]],lip);
+  const pane=surface(cup,64,6,(u,v)=>shape(u,.836*v,.024-.002*v*v),mirror);
+  pane.name='lusterko_szklo_'+suffix;
+  // Tapered foot disappearing into the quarter-window trim.
+  surface(mount,32,8,(u,v)=>{
+    const a=u*turn;
+    return [-.081+.032*v+(.054-.030*v)*power(Math.cos(a)),
+      -.012-.008*v+(.043-.025*v)*power(Math.sin(a)),-.14+.103*v];
+  },casing);
+  tube(mount,[[-.08,-.012,-.128],[-.08,-.012,-.111]],.043,lip,24);
+}
+
+// Filter reflected highlights in car space. Do not weld shut lines or
+// displace the vertices used by the production silhouette checks.
+function smoothPaint(o) {
+  const {position,normal}=o.geometry.attributes;
+  const points=[], normals=[], buckets=new Map();
+  const cell=.10, key=(x,y,z)=>x+80*y+2400*z;
+  for(let i=0;i<position.count;i++) {
+    const p = new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(o.matrixWorld);
+    const n = new T.Vector3().fromBufferAttribute(normal,i).normalize();
+    points.push(p); normals.push(n);
+    const hash=key(Math.floor(p.x/cell),Math.floor(p.y/cell),Math.floor(p.z/cell));
+    if(!buckets.has(hash))buckets.set(hash,[]);
+    buckets.get(hash).push(i);
+  }
+  const result=new Float32Array(position.count*3);
+  const avg=new T.Vector3();
+  points.forEach((p,i)=>{
+    const {x,y,z}=p,n=normals[i];
+    const quarter=x>1.025 && x<2.1 && Math.abs(z)>.50 && y>.56 && y<1.21;
+    const hood=x<-.98 && x>-2.13 && y>.65 && n.y>.62;
+    if (!quarter && !hood) { n.toArray(result,i*3); return; }
+    avg.set(0,0,0);
+    const ix=Math.floor(x/cell),iy=Math.floor(y/cell),iz=Math.floor(z/cell);
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let c=-1;c<=1;c++) {
+      const bin=buckets.get(key(ix+a,iy+b,iz+c));
+      if(!bin)continue;
+      for(const j of bin) {
+        const d=p.distanceToSquared(points[j]),align=n.dot(normals[j]);
+        const pillar=x>1.035 && x<1.21 && y>.76 && y<.97 && Math.abs(z)>.75;
+        if (d>.0099 || align<(pillar ? .68 : .84))continue;
+        avg.addScaledVector(normals[j], Math.exp(-d*(pillar ? 205 : 270))*T.MathUtils.smoothstep(align,pillar ? .68 : .84,.975));
+      }
+    }
+    if(quarter && y<.77 && x>1.58 && Math.abs(n.z)>.65) {
+      // The triangulation fans out beside the lamp cutout. Continue the
+      // wing's taper into the corner instead of reflecting each triangle.
+      const slope=.156+.42*Math.max(0,x-1.9)+2.8*Math.max(0,x-1.975);
+      const tangent=new T.Vector3(slope,.026+.14*(1-T.MathUtils.smoothstep(y,.565,.625)),Math.sign(z)).normalize();
+      const blend=T.MathUtils.smoothstep(x,1.58,1.89)*(1-T.MathUtils.smoothstep(y,.724,.77));
+      avg.normalize().lerp(tangent,blend*.94);
+    }
+    n.clone().lerp(avg.normalize(),quarter ? .94 : .58).normalize().toArray(result,i*3);
+  });
+  o.geometry.setAttribute('normal',new T.Float32BufferAttribute(result,3));
+}
+
+// Give the quarter light, rubber and rear door cut the same gradual bend.
+// Bisect only the long edges in the C-pillar area. The bend is a function of
+// the endpoints, so both faces sharing an edge meet even across materials.
+function rearDoorArc(o) {
+  const g=o.geometry, attr=g.attributes;
+  const world=Array.from({length:attr.position.count},(_,i)=>
+    new T.Vector3().fromBufferAttribute(attr.position,i).applyMatrix4(o.matrixWorld));
+  const inverse=o.matrixWorld.clone().invert(), split=new Map(), triangles=[];
+  const index=g.index.array, samples=[];
+  function bend(a,b) {
+    const x=(a.x+b.x)/2, y=(a.y+b.y)/2;
+    if(Math.abs(a.y-b.y)<.029 || Math.abs(a.z+b.z)<1.21 ||
+      y<.59 || y>1.26 || x<.80 || x>1.34) return 0;
+    const step=T.MathUtils.smoothstep;
+    const weight=step(x,.80,1.02)*(1-step(x,1.20,1.34));
+    const curvature=1.9+5*Math.exp(-((y-1.105)**2)/.007)+2*Math.exp(-((y-.695)**2)/.003);
+    return weight*curvature*(a.y-b.y)**2/8;
+  }
+  function face(i,j,k) {
+    const ids=[i,j,k];
+    let lift=0, edge;
+    for(let n=0;n<3;n++) {
+      const d=bend(world[ids[n]],world[ids[(n+1)%3]]);
+      if(d>lift) { lift=d; edge=n; }
+    }
+    if(lift<.00019) {triangles.push(i,j,k);return;}
+    const a=ids[edge], b=ids[(edge+1)%3], c=ids[(edge+2)%3];
+    const key=Math.max(a,b)*1000000+Math.min(a,b);
+    let m=split.get(key);
+    if(m===undefined) {
+      const v=world[a].clone().lerp(world[b],.5);
+      v.x+=lift;
+      m=world.push(v)-1;
+      samples.push([a,b,v.clone().applyMatrix4(inverse)]);
+      split.set(key,m);
+    }
+    face(a,m,c); face(m,b,c);
+  }
+  for(let i=0;i<index.length;i+=3)face(index[i],index[i+1],index[i+2]);
+  if(!samples.length)return;
+  for(const [name,source] of Object.entries(attr)) {
+    const size=source.itemSize, data=new Float32Array(size*world.length);
+    for(let i=0;i<source.count;i++)for(let j=0;j<size;j++)data[i*size+j]=source.getComponent(i,j);
+    let offset=source.count*size;
+    for(const [a,b,p] of samples) {
+      if(name==='position')p.toArray(data,offset);
+      else for(let j=0;j<size;j++)data[offset+j]=(data[a*size+j]+data[b*size+j])/2;
+      offset+=size;
+    }
+    g.setAttribute(name,new T.Float32BufferAttribute(data,size));
+  }
+  g.setIndex(triangles);
+}
+
+function body(car) {
+  car.updateMatrixWorld(true);
+  // Pull the rear cabin lining inside the wheel housing. Without the cutout
+  // the reverse of the door cards catches light through the wheel wells.
+  car.getObjectByName('wnetrze_skorupa')?.traverse(o=>{
+    if(!o.isMesh)return;
+    const pos=o.geometry.attributes.position, v=new T.Vector3();
+    const inverse=o.matrixWorld.clone().invert();
+    for(let i=0;i<pos.count;i++){
+      v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+      const distance=Math.hypot((v.x-1.226)/.366,Math.max(0,v.y-.27)/.351);
+      if(distance<1.08 && Math.abs(v.z)>.39) {
+        const blend=T.MathUtils.smoothstep(distance,.995,1.08);
+        v.z=Math.sign(v.z)*(.39+(Math.abs(v.z)-.39)*blend);
+        v.applyMatrix4(inverse);
+        pos.setXYZ(i,v.x,v.y,v.z);
+      }
+    }
+    pos.needsUpdate=true;
+  });
+  car.getObjectByName('nadwozie').traverse(o=>{
+    if (!o.isMesh) return;
+    rearDoorArc(o);
+    if(o.material.name==='lakier')smoothPaint(o);
+  });
+  for(const s of [1,-1])mirror(car,s);
+  // Keep the lower edge of the firewall inside the rocker panels.
+  const bulkhead=car.getObjectByName('grodz');
+  if(bulkhead){bulkhead.scale.y*=.94; bulkhead.position.y+=.0228;}
+}
+
+
+return {body};
+})();
+
+modules["doors.js"] = (()=>{
+
+const { group, material, box, surface, canvasMap, removeNamed } = modules["parts.js"];
+
+// Domed face with a rolled perimeter, aligned to the local +Z normal.
+function button(parent, x, y, z, radius, mat) {
+  surface(parent, 24, 4, (u, v) => {
+    const a = -u * 2 * Math.PI, r = Math.min(v / .75, 1);
+    return [x + radius * r * Math.cos(a), y + radius * r * Math.sin(a),
+      z - radius * (v === 1 ? .43 : .10 * r * r)];
+  }, mat);
+}
+
+function handle(parent, side, front, trim, dark, steel) {
+  // Frame axes follow the shoulder of the original door. The rear handle
+  // also follows the outward flare above the rear wheel.
+  const frame = group(parent, front ? 'uchwyt_przod' : 'uchwyt_tyl');
+  frame.position.set(front ? .094 : 1.012, front ? .803 : .814, side * (front ? .809 : .821));
+  frame.rotation.set(-side * .335, -side * (front ? .007 : .043), 0);
+  frame.scale.z = side;
+  // The painted finger cup is scalloped under the separate black paddle.
+  // Keep the original body intact, with the deepest part in the lip's shade.
+  const paint = new T.MeshPhysicalMaterial({
+    color: new T.Color(.105, .004, .019), roughness: .31, metalness: .61,
+    clearcoat: 1, clearcoatRoughness: .105, vertexColors: true,
+  });
+  const colours = [];
+  const pocket = surface(frame, 24, 10, (u, v) => {
+    const a = 2*u - 1, bend = 1 - a**4;
+    const drop = .034 * Math.sqrt(bend);
+    const shade = 1 - .83 * bend * v;
+    colours.push(shade, shade, shade);
+    return [a * .058, -.013 - drop * (1-v), .005 - .0035 * bend * v];
+  }, paint);
+  pocket.geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3));
+  box(frame, [0, .004, -.001], [.152, .044, .016], trim, .007);
+  box(frame, [0, .003, .007], [.120, .035, .004], dark, .0019);
+  const flap = box(frame, [0, .004, .011], [.113, .030, .010], trim, .0045);
+  flap.rotation.x = -.14;
+  box(frame, [0, -.010, .014], [.108, .003, .005], trim, .0014);
+  if (front) {
+    button(frame, .049, -.058, .004, .014, dark);
+    button(frame, .049, -.058, .005, .0104, steel);
+    box(frame, [.049, -.058, .0051], [.0021, .012, .001], dark, .0004);
+  }
+}
+
+function repeater() {
+  const map = canvasMap(256, 96, (c, w, h) => {
+    const bulb = c.createRadialGradient(w/2,h/2,0,w/2,h/2,w*.54);
+    bulb.addColorStop(0,'#ffbd50');
+    bulb.addColorStop(.46,'#ec8116');
+    bulb.addColorStop(1,'#8e360a');
+    c.fillStyle = bulb;
+    c.fillRect(0,0,w,h);
+    for (let x = 0; x < w; x += 9) {
+      c.fillStyle = '#55230783';
+      c.fillRect(x,0,2,h);
+      c.fillStyle = '#fff1c863';
+      c.fillRect(x+2,0,2,h);
+    }
+    c.fillStyle = '#65240755';
+    for (let y = 0; y < h; y += 12) c.fillRect(0,y,w,2);
+  });
+  return new T.MeshPhysicalMaterial({ map, roughness: .32, clearcoat: 1, clearcoatRoughness: .12 });
+}
+
+function panelGaps(car) {
+  // Retain the original V grooves. The outer bevel catches a little body
+  // colour, while the bottom of each cut receives very little light.
+  car.getObjectByName('nadwozie').traverse(o => {
+    if (!o.isMesh || o.material.name !== 'szczelina') return;
+    const pos = o.geometry.attributes.position, faces = o.geometry.index.array;
+    const points = Array.from({length: pos.count}, (_, i) =>
+      new T.Vector3().fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld));
+    const colour = new Float32Array(pos.count * 3).fill(.003);
+    // In the door grooves the outer vertex of each short cross edge
+    // stands about 5 mm proud of its neighbour. Ignore long edges along
+    // the seam and leave the black rubbing strip alone.
+    for (let t = 0; t < faces.length; t += 3) {
+      for (let k = 0; k < 3; k++) {
+        const i = faces[t + k], j = faces[t + (k + 1) % 3];
+        const a = points[i], b = points[j];
+        if (a.y > .86 || Math.abs(a.z) < .76 || (a.y > .46 && a.y < .53)) continue;
+        if (a.distanceToSquared(b) > .008 ** 2 || Math.abs(a.z - b.z) < .003) continue;
+        const outer = Math.abs(a.z) > Math.abs(b.z) ? i : j;
+        colour.set([.034, .006, .011], outer * 3);
+      }
+    }
+    o.geometry.setAttribute('color', new T.Float32BufferAttribute(colour, 3));
+    o.material = material(0xffffff, .91, 0, {vertexColors:true});
+  });
+}
+
+function doors(car) {
+  car.updateMatrixWorld(true);
+  panelGaps(car);
+  const g = group(car, 'detale_drzwi');
+  const trim = material(0x2c2b2e, .49), dark = material(0x0e0c10, .88);
+  const steel = material(0xbdbdb9, .31, .77), lens = repeater();
+  for (const side of [1,-1]) {
+    const suffix = side > 0 ? 'L' : 'P';
+    removeNamed(car, 'kierunkowskaz_bok_' + suffix);
+    for (const name of ['przod','tyl']) {
+      removeNamed(car, 'klamka_' + name + '_' + suffix, 'klamka_' + name + '_wneka_' + suffix);
+      handle(g, side, name === 'przod', trim, dark, steel);
+    }
+    box(g, [-1.015, .640, side*.832], [.098, .040, .009], dark, .004);
+    box(g, [-1.015, .640, side*.837], [.092, .034, .011], lens, .005);
+  }
+  // Fill the wedge behind the original plate where the bumper slopes
+  // towards the lower grille. Keep both the stamped face and black rim.
+  box(g, [-2.169,.405,0], [.066,.117,.515], trim, .005);
+  const plate = group(g, 'mocowanie_tablicy');
+  plate.position.set(-2.206,.405,0);
+  plate.rotation.y = -Math.PI / 2;
+  for (const x of [-.25,.25]) button(plate, x, 0, .002, .004, steel);
+}
+
+return {doors};
+})();
+
+modules["glass.js"] = (()=>{
+
+const { group, material, box, tube, removeNamed } = modules["parts.js"];
+
+// Work in metres, after the quantized GLB transforms. Weld coincident
+// points for the boundary walk only (the cowl has split shading normals).
+function panes(o) {
+  const p = o.geometry.attributes.position;
+  const points = [], ids = new Map();
+  const vertex = Array.from({length:p.count}, (_,i) => {
+    const v = new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);
+    const key = v.toArray().map(n => Math.round(n * 100000)).join(',');
+    if (!ids.has(key)) { ids.set(key, points.length); points.push(v); }
+    return ids.get(key);
+  });
+  const indices = o.geometry.index.array;
+  const edges = new Map(), faces = [];
+  for (let i=0; i<indices.length; i+=3) {
+    const t = [vertex[indices[i]], vertex[indices[i+1]], vertex[indices[i+2]]];
+    if (new Set(t).size !== 3) continue;
+    for (let j=0; j<3; j++) {
+      const a = t[j], b = t[(j+1)%3], key = Math.min(a,b)*p.count + Math.max(a,b);
+      if (!edges.delete(key)) edges.set(key, [a,b]);
+    }
+    const [a,b,c] = t.map(n => points[n]);
+    const ab = b.clone().sub(a), ac = c.clone().sub(a);
+    const det = ab.x*ac.z - ab.z*ac.x;
+    if (Math.abs(det)>1e-10) faces.push({a, ab, ac, det});
+  }
+  // Vertical intersection with the actual triangle, not an ideal plane.
+  function height(x,z) {
+    for (const {a,ab,ac,det} of faces) {
+      const u = ((x-a.x)*ac.z - (z-a.z)*ac.x)/det;
+      if (u < -1e-6 || u > 1.000001) continue;
+      const v = (ab.x*(z-a.z) - ab.z*(x-a.x))/det;
+      if (v >= -1e-6 && u+v <= 1.000001) return a.y + u*ab.y + v*ac.y;
+    }
+  }
+  const next = new Map(edges.values()), loops = [];
+  while (next.size) {
+    const loop = [];
+    let id = next.keys().next().value;
+    while (next.has(id)) {
+      loop.push(points[id].toArray());
+      const n = next.get(id);
+      next.delete(id);
+      id = n;
+    }
+    if (loop.length > 2) loops.push([...loop, loop[0]]);
+  }
+  return {height,loops};
+}
+
+function heater(g, height) {
+  const copper = material(0x754631,.65,.17,{transparent:true,opacity:.65,depthWrite:false});
+  // Follow the crown of the backlight. Wires sit just inside the window.
+  for (let row=0; row<12; row++) {
+    const t = row/11, w = .467 + .095*t;
+    const path = [];
+    for (let i=0; i<=44; i++) {
+      const f = i/22-1, z = w*f, x = 1.119 + .512*t - .157*f*f;
+      const y = height(x,z);
+      if (y !== undefined) path.push([x,y-.001,z]);
+    }
+    if (path.length>1) tube(g,path,.00064,copper,4);
+  }
+}
+
+function blades(g, height, rubber) {
+  const steel = material(0x27282c,.48,.35);
+  const sample = (n,f) => Array.from({length:n+1},(_,i) => f(i/n));
+  // Left-hand drive, two parked tandem blades. The blade and the bridge
+  // sit at different heights, with a small central hinge on each arm.
+  for (const [a,b,pivot] of [[-.521,-.055,-.006], [.013,.55,.606]]) {
+    function point(t,lift) {
+      const z = a + (b-a)*t;
+      const x = -.955 + .176*z*z + .016*(1-t);
+      return [x,height(x,z)+lift,z];
+    }
+    tube(g,sample(32,t=>point(t,.003)),.003,rubber);
+    tube(g,sample(24,t=>point(t,.007)),.003,steel);
+    for (const k of [0,.5]) {
+      tube(g,sample(10,t=>point(k+.044+.412*t,.008+.009*Math.sin(t*Math.PI))),.0026,steel);
+    }
+    tube(g,sample(14,t=>point(.25+.5*t,.017+.009*Math.sin(t*Math.PI))),.0036,steel);
+    box(g,point(.5,.026),[.014,.012,.035],steel,.003);
+    const x = -1.056 + .17*pivot*pivot;
+    const y = .922 - .064*pivot*pivot;
+    box(g,[x,y,pivot],[.027,.028,.031],rubber,.007);
+    const [cx,cy,cz] = point(.5,.03);
+    tube(g,[[x,y+.008,pivot],[x+.006,y+.021,pivot-.017],
+      [cx-.042,cy-.012,cz+.068],[cx-.014,cy,cz+.023],[cx,cy,cz]],.0055,steel);
+  }
+}
+
+function glazing(car) {
+  const pane = car.getObjectByName('nadwozie')?.children.find(o => o.material?.name === 'szyba');
+  if (!pane) return;
+  car.updateMatrixWorld(true);
+  const {height,loops} = panes(pane);
+  const g = group(car,'oszklenie');
+  const rubber = material(0x191a1b,.64);
+  for (const loop of loops) tube(g,loop,.0042,rubber);
+  removeNamed(car,'wycieraczka_0','wycieraczka_1');
+  blades(g,height,rubber);
+  heater(g,height);
+
+  const m = pane.material;
+  m.color.setRGB(.038,.079,.066);
+  m.roughness = .085;
+  m.side = T.DoubleSide;
+  m.transparent = true;
+  m.depthWrite = false;
+  m.envMapIntensity = .83;
+  // Use the existing studio reflection and vary only the glazing opacity.
+  // An interior view through the same sheet needs a much fainter reflection.
+  m.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float edge = 1.0 - clamp(abs(dot(normal, normalize(vViewPosition))),0.0,1.0);
+      diffuseColor.a = gl_FrontFacing ? .24 + .55*edge*edge : .068 + .1*edge*edge;
+      #include <opaque_fragment>
+    `);
+  };
+  m.needsUpdate = true;
+}
+
+return {glazing};
+})();
+
 modules["tyre.js"] = (()=>{
 
 const { material, surface, canvasMap } = modules["parts.js"];
@@ -5359,6 +5786,9 @@ return {finish};
 })();
 
 modules["viewer.js"] = (()=>{
+const { body } = modules["body.js"];
+const { doors } = modules["doors.js"];
+const { glazing } = modules["glass.js"];
 const { wheels } = modules["wheels.js"];
 const { studio } = modules["studio.js"];
 const { ground } = modules["ground.js"];
@@ -5558,6 +5988,8 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     rear(car);
     finish(car);
     wheels(car);
+    body(car);
+    doors(car);
   }
   let tris = 0;
   g.scene.traverse((o) => {
@@ -5571,7 +6003,10 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     if (m.name === 'zegary' || m.name === 'radio') { m.emissiveMap = m.map; m.emissive.set(0xffffff); m.emissiveIntensity = 0.7; }
     if (sil) { o.material = new THREE.MeshBasicMaterial({ color: 0x000000 }); if (/^wycieraczka/.test(o.name) || /^wycieraczka/.test(o.parent?.name || '')) o.visible = false; }
   });
-  if (!sil) coatings(car);
+  if (!sil && car.getObjectByName('nadwozie')) {
+    coatings(car);
+    glazing(car);
+  }
   scene.add(g.scene);
   if (info) info.remove();
   window.__tris = tris;

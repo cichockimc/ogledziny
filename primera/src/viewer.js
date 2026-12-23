@@ -1,3 +1,6 @@
+import { body } from './body.js';
+import { doors } from './doors.js';
+import { glazing } from './glass.js';
 import { wheels } from './wheels.js';
 import { studio } from './studio.js';
 import { ground } from './ground.js';
@@ -197,6 +200,8 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     rear(car);
     finish(car);
     wheels(car);
+    body(car);
+    doors(car);
   }
   let tris = 0;
   g.scene.traverse((o) => {
@@ -210,7 +215,10 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     if (m.name === 'zegary' || m.name === 'radio') { m.emissiveMap = m.map; m.emissive.set(0xffffff); m.emissiveIntensity = 0.7; }
     if (sil) { o.material = new THREE.MeshBasicMaterial({ color: 0x000000 }); if (/^wycieraczka/.test(o.name) || /^wycieraczka/.test(o.parent?.name || '')) o.visible = false; }
   });
-  if (!sil) coatings(car);
+  if (!sil && car.getObjectByName('nadwozie')) {
+    coatings(car);
+    glazing(car);
+  }
   scene.add(g.scene);
   if (info) info.remove();
   window.__tris = tris;

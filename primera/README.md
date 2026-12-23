@@ -87,3 +87,5 @@ narożniki, lampy na wprost i przejście między widokiem kierowcy a obrotem sam
 `src/studio.js` generuje liniową panoramę HDR z panelami rozpraszającymi. `src/ground.js` tworzy podłoże oraz cienie pod nadwoziem i oponami. Materiały lakieru i tworzyw są w `src/coatings.js`. Parametr `?room` nadal pozwala porównać odbicia.
 
 `src/wheels.js` i `src/tyre.js` tworzą komplet kół. Punktem odniesienia dla 12 otworów kołpaka jest zdjęcie nr 16 sedana LX. Nie ma potwierdzenia wzoru dla tego konkretnego diesla.
+
+`src/body.js` koryguje odbicia na blasze i tworzy obudowy lusterek. `src/glass.js` dopasowuje wycieraczki, uszczelki i ogrzewanie do powierzchni szyb. `src/doors.js` odpowiada za klamki, zamki i pozostałe detale poszycia.
