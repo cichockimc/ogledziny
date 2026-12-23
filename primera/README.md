@@ -89,3 +89,5 @@ narożniki, lampy na wprost i przejście między widokiem kierowcy a obrotem sam
 `src/wheels.js` i `src/tyre.js` tworzą komplet kół. Punktem odniesienia dla 12 otworów kołpaka jest zdjęcie nr 16 sedana LX. Nie ma potwierdzenia wzoru dla tego konkretnego diesla.
 
 `src/body.js` koryguje odbicia na blasze i tworzy obudowy lusterek. `src/glass.js` dopasowuje wycieraczki, uszczelki i ogrzewanie do powierzchni szyb. `src/doors.js` odpowiada za klamki, zamki i pozostałe detale poszycia.
+
+`src/dash.js`, `src/cabin.js`, `src/console.js` i `src/seats.js` tworzą wyposażenie kabiny. Zegary wzorowane są na [zespole wskaźników 2.0 D](https://www.desguacesvinagre.com/102519-large_default/cuadro_instrumentos_nissan_primera_2_0_d_cd20_4p.jpg). Wzór tapicerki i detale wyposażenia są przybliżone. `src/mirrors.js` generuje trzy odbicia z geometrii sceny przy pierwszym wejściu za kierownicę. Obrót głowy i zoom nie przesuwają oczu, więc ponowne renderowanie lusterek w każdej klatce jest zbędne.

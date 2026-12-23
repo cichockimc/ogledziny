@@ -4478,6 +4478,730 @@ function canvasMap(w,h,draw,color=true) {
 return {group,material,mesh,removeNamed,surface,box,tube,canvasMap};
 })();
 
+modules["console.js"] = (()=>{
+
+const { group, material, mesh, box, surface, canvasMap, tube, removeNamed } = modules["parts.js"];
+
+// Millimetres in the plane of the centre stack, right, up, towards the driver.
+// One print for the fascia and raised keys. UVs are cut from the same drawing.
+function fascia() {
+  const map = canvasMap(960, 1040, c => {
+    c.scale(5,5);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    const fill = (x,y,w,h,colour,r=0) => {
+      c.fillStyle = colour;
+      c.beginPath(); c.roundRect(x,y,w,h,r); c.fill();
+    };
+    const ink = '#e0e0d6', key = '#383b40';
+    const label = (s,x,y,size=3.8,col=ink) => {
+      c.font = 'bold '+size+'px Arial, sans-serif';
+      c.fillStyle = col; c.fillText(s,x,y);
+    };
+    const line = (pts, col=ink, w=.8) => {
+      c.beginPath();
+      for (const [x,y] of pts) c.lineTo(x,y);
+      c.lineWidth=w; c.strokeStyle=col; c.stroke();
+    };
+    fill(0,0,192,208,'#17181b');
+    // Rear screen heater, blanking plates, hazard switch.
+    for (let i=0;i<5;i++) fill(1+38*i,1,36,21,key,1.7);
+    line([[12,8],[26,8],[26,16],[12,16],[12,8]]);
+    for (const x of [15,19,23]) {
+      line([[x,15],[x+1,12],[x,10],[x+1,6]]);
+      line([[x-.5,7.5],[x+1,6],[x+2,8]]);
+    }
+    line([[164,17],[171,5],[178,17],[164,17]],'#fc5344',1.65);
+    line([[168,15],[171,10],[174,15],[168,15]],'#fc5344');
+    // Single-DIN cassette receiver. LCD and frequency match the old face.
+    fill(0,27,192,51,'#0c0e10',2);
+    fill(2,29,188,47,'#212326',1);
+    fill(35,31,122,13,'#090a0c',1);
+    fill(37,33,118,9,'#191b1c');
+    label('AUTO REVERSE',96,37.5,3.4,'#b1b3ad');
+    fill(49,46,94,14,'#06090a',1);
+    fill(51,47,90,12,'#132821');
+    label('FM 1',63,53,4.3,'#a9cd98');
+    label('98.8',95,53,10,'#aed993');
+    label('ST     MHz',127,53,4,'#a9cd98');
+    label('VOL',18,36);
+    label('TUNE',174,36);
+    for(let i=0;i<6;i++) {
+      fill(36+20*i,63,18,10,key,1);
+      label(String(i+1),45+20*i,68,4.6);
+    }
+    label('BASS',18,68);
+    label('BAL',174,68);
+    // Open storage slot between the receiver and the mechanical heater panel.
+    const shade=c.createLinearGradient(0,84,0,125);
+    shade.addColorStop(0,'#040506'); shade.addColorStop(.8,'#09090b'); shade.addColorStop(1,'#242527');
+    fill(3,84,186,41,shade,3);
+    fill(0,132,192,76,'#212326',3);
+    for(let i=0;i<5;i++){
+      const x=22+i*37;
+      fill(x-17,135,34,17,key,1);
+      if(i<4) {
+        fill(x-4,137,3,3,ink,1.5);
+        line([[x-3,141],[x-3,146],[x+1,146],[x+4,150]],ink,1.5);
+        if(i<2) line([[x+8,142],[x,142],[x+2,140],[x,142],[x+2,144]]);
+        if(i>0) line([[x+8,144],[x+6,150],[x+5,148],[x+6,150],[x+8,149]]);
+      }
+      if(i>=3) {
+        const dx=i===3? -10:0;
+        line([[x+dx-4,148],[x+dx-6,140],[x+dx,139],[x+dx+6,140],[x+dx+4,148],[x+dx-4,148]]);
+        for(const k of [-2,0,2]) line([[x+dx+k,146],[x+dx+k+1,142],[x+dx+k,143]]);
+      }
+    }
+    for(const y of [162,182]) fill(13,y,117,4,'#060709',2);
+    for(let i=0;i<13;i++) {
+      fill(15+i*9.4,171,8.5,3,i<6?'#3793e3':i===6?'#d7d7cf':'#ee4e37');
+    }
+    for(let i=0;i<5;i++) {
+      const a=(i-2)*.68;
+      label(i===0?'OFF':String(i),161+22*Math.sin(a),181-22*Math.cos(a),5);
+    }
+    label('COOL',21,195); label('HOT',121,195);
+  });
+  return material(0xffffff,.7,0,{map,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.23});
+}
+
+function lever(car, trim, recess) {
+  removeNamed(car,'mieszek','galka','dzwignia');
+  const base = group(car,'lewarek');
+  base.position.set(-.295,.515,0);
+  base.scale.setScalar(.001);
+  box(base,[0,-3,0],[149,14,144],trim,6).rotation.z=-.157;
+  box(base,[0,3,0],[136,9,132],recess,4).rotation.z=-.157;
+  const leather = material(0x28282a,.69);
+  // Slightly twisted folds, following the sloping tunnel and leaning stalk.
+  surface(base,48,28,(u,v)=>{
+    const a=2*Math.PI*u;
+    const r=11+50*(1-v)**1.35+Math.sin(Math.PI*v)*
+      (4*Math.sin(6*a+v*4)+5*Math.sin(20*v+Math.sin(3*a)));
+    const x=r*Math.cos(a);
+    return [x+12*v,5+139*v-.158*x*(1-v),-r*Math.sin(a)];
+  },leather);
+  const head=group(base,'uchwyt_zmiany_biegow');
+  head.position.set(17,171,0);
+  head.rotation.order='YXZ';
+  head.rotation.y=Math.PI/2;
+  head.rotation.x=-1.25;
+  const profile=[[0,-42],[12,-42],[14,-27],[22,-13],[25,-5],[25,6],[23,13],[19,18],[16,19],[0,19]];
+  surface(head,36,profile.length-1,(u,v)=>{
+    const [r,z]=profile[Math.round(v*(profile.length-1))];
+    return [r*Math.cos(u*2*Math.PI),r*Math.sin(u*2*Math.PI),z];
+  },trim);
+  const map=canvasMap(192,192,c=>{
+    c.fillStyle='#17181b'; c.fillRect(0,0,192,192);
+    c.strokeStyle=c.fillStyle='#c9c8c0';
+    c.lineWidth=5; c.font='bold 31px Arial'; c.textAlign='center';
+    c.beginPath(); c.moveTo(45,96); c.lineTo(147,96);
+    for(let i=0;i<3;i++){
+      const x=45+i*51;
+      c.moveTo(x,67); c.lineTo(x,125);
+      c.fillText('135'[i],x,58); c.fillText('24R'[i],x,155);
+    }
+    c.stroke();
+  });
+  mesh(head,new T.CircleGeometry(16,40),material(0xffffff,.44,0,{map})).position.z=19.4;
+}
+
+function consolePanel(car) {
+  removeNamed(car,'radio');
+  for(const side of [0,1]) for(const piece of ['dno','rama',0,1,2,3,4])
+    removeNamed(car,'kratka_S'+side+'_'+piece);
+  const face=group(car,'konsola_P10');
+  face.position.set(-.487,.725,-.015);
+  face.rotation.y=Math.PI*.45;
+  face.scale.setScalar(.001);
+  const trim=material(0x303135,.62), black=material(0x08090a,.9);
+  const blade=material(0x47494c,.59), white=material(0xe4dfce,.56);
+  const print=fascia();
+  const block=(x,y,z,w,h,d,m,r=0)=>box(face,[x,y,z],[w,h,d],m,r);
+  block(0,122,15,247,77,18,trim,8);
+  for(const x of [-59,59]){
+    block(x,122,22,109,62,9,black,4);
+    for(let i=-2;i<=2;i++) block(x+i*18,122,28,1.7,57,3,trim);
+    for(let i=-3;i<=3;i++) block(x,122+i*8,31,105,2.2,8,blade,.85).rotation.x=-.25;
+    block(x,122,35,19,9,8,trim,2);
+    block(x,123,39,13,1.4,1,blade);
+  }
+  block(0,-31,15,208,224,16,trim,7);
+  // Keep original moulding; raised switch faces use matching portions of the atlas.
+  function decal(x,y,w,h,z) {
+    const item=surface(face,1,1,(u,v)=>[x+w*u-96,73-y-h*(1-v),z],print);
+    const uv=item.geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++) uv.setXY(i,(x+w*uv.getX(i))/192,1-(y+h*(1-uv.getY(i)))/208);
+  }
+  decal(0,0,192,208,23.3);
+  for(const [count,x,y,w,h,pitch] of [[5,1,1,36,21,38],[6,36,63,18,10,20],[5,5,135,34,17,37]]){
+    for(let i=0;i<count;i++){
+      const left=x+pitch*i;
+      block(left+w/2-96,73-y-h/2,25,w,h,6,trim,1.3);
+      decal(left+.8,y+.8,w-1.6,h-1.6,28.3);
+    }
+  }
+  block(0,-54,26,189,5,9,trim,2);
+  for(const [x,y,r] of [[-78,21,11],[78,21,11],[65,-108,14]]){
+    surface(face,64,4,(u,v)=>{
+      const a=u*2*Math.PI;
+      const radius=r*[1,1,.9,.87,0][v*4]*(1+.025*Math.cos(32*a));
+      return [x+radius*Math.cos(a),y+radius*Math.sin(a),[23,32,34,35,35][v*4]];
+    },trim);
+    block(x,y+r*.62,35.4,1.4,r*.55,1,white);
+  }
+  for(const [x,y] of [[-58,-91],[-20,-111]]){
+    block(x,y,29,10,6,14,black,2);
+    block(x,y,37,15,10,7,blade,2);
+    block(x,y+3,40.5,2,3,1,white);
+  }
+  lever(car,trim,black);
+}
+
+return {consolePanel};
+})();
+
+modules["cabin.js"] = (()=>{
+
+const { group, material, box, tube, surface, removeNamed, canvasMap } = modules["parts.js"];
+
+// Break up the original flat dash with a continuous reveal, blower tabs,
+// a demister grille and a recessed latch. Vehicle coordinates are metres.
+function cabin(car) {
+  const g=group(car,'wykonczenie_kabiny');
+  const dark=material(0x141517,.85), trim=material(0x303137,.63);
+  const edge=material(0x58595d,.55), carpet=material(0x26262b,.99);
+  const steel=material(0x999a9f,.39,.6);
+  removeNamed(car,'deska');
+  const vinyl=canvasMap(256,256,(c,w,h)=>{
+    const pixels=c.createImageData(w,h);
+    let seed=6423;
+    for(let i=0;i<pixels.data.length;i+=4){
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+      const n=40+((seed>>>24)/255)*14;
+      pixels.data.set([n,n,n+4,255],i);
+    }
+    c.putImageData(pixels,0,0);
+  });
+  vinyl.wrapS=vinyl.wrapT=T.RepeatWrapping;
+  // Follow build.py's section through the binnacle. Sample a continuous
+  // quadratic fillet at each step instead of the faceted GLB crease.
+  const top=material(0xffffff,.78,0,{map:vinyl,bumpMap:vinyl,bumpScale:.00055,side:T.DoubleSide});
+  const board=surface(g,64,88,(u,v)=>{
+    const z=1.47*(v-.5);
+    const h=1-T.MathUtils.smoothstep(Math.abs(z-.36),.18,.285);
+    const d=.035*T.MathUtils.smoothstep(Math.abs(z),.62,.735);
+    const row=[[-1.013+.105*(z/.735)**2,.922-d],[-.74,.925-d+.022*h],
+      [-.6,.922-d+.066*h],[-.535+.012*h,.908-d+.080*h],
+      [-.51+.004*h,.888-d+.092*h],[-.508-.055*h,.868-d+.102*h],
+      [-.51-.075*h,.80],[-.512-.03*h,.752]];
+    const t=u*8, i=Math.min(7,Math.floor(t)), f=t-i;
+    const section=k=>row[Math.min(7,Math.max(0,i+k))];
+    const sample=k=>.5*(1-f)**2*section(-1)[k]+(.5+f-f*f)*section(0)[k]+.5*f*f*section(1)[k];
+    return [sample(0),sample(1),z];
+  },top);
+  const {position,uv}=board.geometry.attributes;
+  for(let i=0;i<position.count;i++)uv.setXY(i,position.getZ(i)/.28,(position.getX(i)-position.getY(i))/.28);
+  for (const side of [1,-1]){
+    const z=side*.655;
+    box(g,[-.227,.871,side*.744],[.81,.025,.053],trim,.007);
+    box(g,[.551,.875,side*.747],[.57,.022,.053],trim,.007);
+    for(let i=0;i<5;i++){
+      const blade=car.getObjectByName('kratka_'+(side>0?'L':'P')+'_'+i);
+      blade.material=trim;
+      blade.scale.y*=.68;
+    }
+    box(g,[-.488,.816,z],[.008,.010,.022],dark,.003);
+    box(g,[-.483,.818,z],[.002,.0014,.017],edge);
+    // Ambient shadow at the bottom of each footwell.
+    box(g,[-.391,.266,side*.377],[.846,.036,.545],carpet,.015);
+    box(g,[-.396,.286,side*.377],[.712,.008,.493],dark,.003);
+    box(g,[-.396,.290,side*.377],[.692,.005,.475],carpet,.002);
+    box(g,[-.855,.434,side*.392],[.019,.347,.594],dark);
+  }
+  const demist=canvasMap(512,64,c=>{
+    c.fillStyle='#222326'; c.fillRect(0,0,512,64);
+    c.fillStyle='#0a0a0b';
+    for(let x=6;x<508;x+=12)c.fillRect(x,7,8,50);
+  });
+  const slats=material(0xffffff,.85,0,{map:demist,side:T.DoubleSide});
+  for(const side of [1,-1]){
+    surface(g,2,18,(u,v)=>{
+      const z=side*(.075+v*.43), x=-.87+.047*(u-.5);
+      const hood=1-T.MathUtils.smoothstep(Math.abs(z-.36),.19,.27);
+      return [x,.924+(x+1.013-.105*(z/.735)**2)/(.273-.105*(z/.735)**2)*(.003+.022*hood),z];
+    },slats);
+  }
+  tube(g,[[-.51,.759,-.697],[-.508,.759,-.601],[-.508,.759,-.147]],.002,dark);
+  removeNamed(car,'schowek_klamka');
+  box(g,[-.504,.702,-.43],[.013,.038,.109],dark,.006);
+  box(g,[-.497,.709,-.43],[.012,.019,.103],trim,.004);
+  tube(g,[[-.504,.708,-.35],[-.496,.708,-.35]],.008,steel,18);
+  box(g,[-.495,.708,-.35],[.002,.009,.0015],dark);
+  // The European diesel has three rubber pedal pads. Ribs follow the
+  // original tilt and the throttle has longitudinal grooves.
+  for(const [name,z] of [['gaz',.235],['hamulec',.35],['sprzeglo',.47]]){
+    const pedal=car.getObjectByName('pedal_'+name);
+    pedal.material=dark;
+    const ribs=group(g,'nakladka_'+name);
+    ribs.position.set(-.730,.36,z);
+    ribs.rotation.z=.44;
+    const gas=name==='gaz';
+    for(let i=-2;i<=2;i++)box(ribs,[.010,gas?0:i*.009,gas?i*.008:0],
+      gas?[.003,.1,.003]:[.003,.003,.057],trim);
+    tube(g,[[-.743,.363,z],[-.79,.471,z],[-.777,.565,z]],.009,dark);
+  }
+  const icons=canvasMap(240,96,c=>{
+    c.lineWidth=5;
+    c.strokeStyle='#c4c4b8';
+    c.beginPath(); c.arc(52,47,22,-Math.PI/2,Math.PI/2); c.closePath();c.stroke();
+    for(let i=0;i<3;i++){
+      c.beginPath();c.moveTo(10,30+i*16);c.lineTo(43,30+i*16);c.stroke();
+    }
+    c.beginPath();c.moveTo(24,16);c.bezierCurveTo(8,36,45,59,25,78);c.stroke();
+    c.beginPath();c.arc(119,53,19,Math.PI,2*Math.PI);c.lineTo(119,53);c.closePath();c.stroke();
+    for(let i=0;i<5;i++){
+      c.save();c.translate(119,53);c.rotate(i*Math.PI/4);
+      c.fillStyle='#c4c4b8';c.fillRect(-31,-2,6,4);c.restore();
+    }
+  });
+  for(let i=-1;i<=1;i++)box(g,[-.502,.736,.655+i*.027],[.012,.036,.025],trim,.003);
+  surface(g,1,1,(u,v)=>[-.495,.736+.03*(v-.5),.655+.081*(.5-u)],
+    new T.MeshBasicMaterial({map:icons,transparent:true,depthWrite:false}));
+}
+
+
+return {cabin};
+})();
+
+modules["seats.js"] = (()=>{
+
+const { group, material, mesh, box, surface, canvasMap, tube, removeNamed } = modules["parts.js"];
+
+// Grey jacquard with a small staggered dash motif, shared by the door cards.
+function cloth() {
+  const map = canvasMap(192,192,(ctx,w,h) => {
+    const pixels = ctx.createImageData(w,h);
+    let seed = 521;
+    for (let j=0; j<h; j++) for (let i=0; i<w; i++) {
+      seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+      const y = j%48, x = (i + 24*Math.floor(j/48) + Math.floor(y*.6))%48;
+      const fleck = x > 9 && x < 15 && y > 6 && y < 25;
+      const shadow = x > 17 && x < 23 && y > 16 && y < 34;
+      const v = 95 + (seed/4294967296-.5)*26 + ((i+j)%2)*8 - (shadow ? 21 : 0);
+      const k = 4*(i+j*w);
+      pixels.data[k] = v + (fleck ? 20 : 0);
+      pixels.data[k+1] = v + (fleck ? 26 : 2);
+      pixels.data[k+2] = v + (fleck ? 33 : 8);
+      pixels.data[k+3] = 255;
+    }
+    ctx.putImageData(pixels,0,0);
+  });
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  return material(0xffffff,.96,0,{map,side:T.DoubleSide});
+}
+
+function upholstered(g, nx, ny, point, w,h,m) {
+  const uv = surface(g,nx,ny,point,m).geometry.attributes.uv;
+  for (let i=0; i<uv.count; i++) uv.setXY(i,uv.getX(i)*w/.108,uv.getY(i)*h/.108);
+}
+
+function pad(g, z, rear, upright, m) {
+  const angle = (rear ? 22 : 17)*Math.PI/180;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const width = rear ? .184 : .149;
+  const length = upright ? (rear ? .50 : .54) : .438;
+  const centre = upright ? (rear ? 1.20 : .25) : (rear ? .88 : -.07);
+  const height = upright ? (rear ? .75 : .74) : (rear ? .515 : .49);
+  const transform = (side,v,relief) => {
+    const along = (v-.5)*length, d = .065+relief;
+    return upright ? [centre+s*along-c*d,height+c*along+s*d,z+side]
+      : [centre+along,height+relief,z+side];
+  };
+  const round = v => .016 * Math.pow(Math.abs(2*v-1), 10);
+  function cushion(u,v) {
+    const seam = Math.exp(-(((v-.44)/.022)**2));
+    const relief = .005 + .011*Math.sin(u*Math.PI) - round(v) - .004*seam;
+    return transform((u*2-1)*width,v,relief);
+  }
+  upholstered(g,10,24,cushion,2*width,length,m.fabric);
+  for (const k of [-1,1]) {
+    const bolster = (u,v) => {
+      const rise = (rear ? .021 : upright ? .052 : .036) * Math.sin(Math.PI*u);
+      const fade = 1-Math.pow(2*v-1,8);
+      const d = .005 + rise*fade*(.5+.5*Math.sin(v*Math.PI)) - .028*u**6 - round(v)
+        - .004*Math.exp(-(((v-.44)/.022)**2))*(1-u);
+      return transform(k*(width + u*(rear ? .056 : .078)),v,d);
+    };
+    surface(g,8,24,bolster,m.plain);
+    tube(g,Array.from({length:25},(_,i) => cushion((k+1)/2,i/24)),.00155,m.thread,5);
+  }
+  tube(g,Array.from({length:13},(_,i) => cushion(i/12,.44)),.0012,m.thread,5);
+}
+
+function headrest(car,g,side,rear,m) {
+  const z = side*.36, x = rear ? 1.303 : .336;
+  const y = rear ? 1.081 : 1.137;
+  removeNamed(car,(rear ? 'kanapa' : 'fotel')+'_zaglowek_'+(side>0?'L':'P'));
+  for (const dz of [-.073,.073]) {
+    const p = [x, rear ? .993 : 1.017,z+dz];
+    tube(g,[[x,p[1]-.035,p[2]],[x,y,p[2]]],.0058,m.steel,10);
+    box(g,p,[.031,.017,.029],m.trim,.004);
+  }
+  const pad = box(g,[x,y,z],[.107,rear ? .133 : .164,.267],m.plain,.044);
+  pad.rotation.z = -.13;
+}
+
+function safety(g,s,m) {
+  // Unlatched belt hangs down the B pillar from the upper guide.
+  const guide = [.304,1.139,s*.641];
+  box(g,guide,[.068,.06,.046],m.trim,.012);
+  const path = [[.304,1.148,.622],[.292,1.055,.649],[.256,.868,.68],
+    [.23,.663,.684],[.208,.471,.675],[.155,.31,.647]];
+  surface(g,1,path.length-1,(u,v) => {
+    const [x,y,z] = path[Math.round(v*(path.length-1))];
+    return [x+(u-.5)*.046,y,z*s];
+  },m.belt);
+  box(g,[.155,.309,.647*s],[.058,.061,.032],m.trim);
+  box(g,[.259,.865,.678*s],[.058,.027,.018],m.trim,.004);
+  box(g,[.259,.839,.674*s],[.025,.031,.004],m.steel);
+  for (const [x,y,z] of [[.061,.498,.104],[1.015,.532,.153]]) {
+    box(g,[x,y-.039,z*s],[.042,.102,.027],m.trim,.006);
+    box(g,[x-.007,y+.012,z*s],[.023,.007,.023],m.release);
+    box(g,[x+.01,y+.012,z*s],[.006,.003,.018],m.dark);
+  }
+}
+
+function door(g,s,rear,m) {
+  const x = rear ? .27 : -.60, len = rear ? .55 : .79;
+  const start = x+.034, width = len-.071;
+  const insert = (u,v) => [
+    start+width*u+.008*(1-2*u)*(2*v-1)**8,
+    .568+.236*v, s*(.712-.004*Math.sin(v*Math.PI))
+  ];
+  upholstered(g,12,8,insert,width,.236,m.fabric);
+  for (const k of [0,1]) tube(g, [insert(0,k),insert(1,k)],.0018,m.thread,6);
+  // Recessed interior latch over the original surround, plus lock slider.
+  const latch=x+(rear ? 0 : .124);
+  box(g,[latch+.099,.745,s*.699],[.082,.036,.008],m.dark,.003);
+  box(g,[latch+.098,.743,s*.694],[.065,.014,.009],m.handle,.004);
+  box(g,[latch+.165,.747,s*.703],[.029,.018,.014],m.trim,.004);
+  // Keep hand-operated windows. The knob sits on a short spindle.
+  const knob = x+.258;
+  tube(g,[[knob,.548,s*.692],[knob,.548,s*.673]],.009,m.trim,12);
+  const cap = box(g,[knob,.548,s*.667],[.03,.03,.021],m.handle,.01);
+  cap.rotation.z = .12;
+  const pull = x+.5*len+.05;
+  box(g,[pull,.649,s*.685],[len*.215,.006,.031],m.dark,.002);
+  box(g,[pull,.651,s*.67],[len*.237,.009,.012],m.trim,.004);
+  if (!rear) {
+    box(g,[x+.427,.416,s*.696],[.54,.112,.041],m.handle,.014);
+    box(g,[x+.427,.47,s*.697],[.5,.007,.024],m.dark);
+  }
+}
+
+// Everything attached to this group is static and indexed. Keep the extra
+// cabin detail to one draw per finish, including all four patterned inserts.
+function batch(g) {
+  const batches = new Map();
+  for (const o of [...g.children]) {
+    if (!batches.has(o.material)) batches.set(o.material,{position:[],normal:[],uv:[],indices:[]});
+    const b = batches.get(o.material), offset = b.position.length/3;
+    o.updateMatrix();
+    const geom = o.geometry.applyMatrix4(o.matrix);
+    for (const key of ['position','normal','uv']) b[key].push(...geom.attributes[key].array);
+    for (const i of geom.index.array) b.indices.push(i+offset);
+    o.removeFromParent();
+    geom.dispose();
+  }
+  for (const [mat,b] of batches) {
+    const geom = new T.BufferGeometry();
+    for (const key of ['position','normal','uv'])
+      geom.setAttribute(key,new T.Float32BufferAttribute(b[key],key === 'uv' ? 2 : 3));
+    geom.setIndex(b.indices);
+    mesh(g,geom,mat);
+  }
+}
+
+function seats(car) {
+  const g = group(car,'tapicerka_i_pasy');
+  const m = {
+    fabric: cloth(), plain: material(0x494b52,.94,0,{side:T.DoubleSide}),
+    trim: material(0x25262a,.65), handle: material(0x414146,.56),
+    dark: material(0x121315,.8), thread: material(0x36373b,.95),
+    belt: material(0x333439,.84,0,{side:T.DoubleSide}),
+    steel: material(0xa1a4a5,.31,.67), release: material(0x99332c,.56)
+  };
+  car.traverse(o => {
+    if (o.isMesh && o.material.name === 'tapicerka') o.material = m.plain;
+  });
+  for (const s of [-1,1]) {
+    const frontCatch=car.getObjectByName('klamka_wew_przod_'+(s>0?'L':'P'));
+    if(frontCatch)frontCatch.position.x+=.124;
+    safety(g,s,m);
+    for (const rear of [false,true]) {
+      for (const upright of [false,true]) pad(g,s*.36,rear,upright,m);
+      headrest(car,g,s,rear,m);
+      door(g,s,rear,m);
+    }
+  }
+  batch(g);
+}
+
+return {seats};
+})();
+
+modules["dash.js"] = (()=>{
+
+const { group, material, box, surface, canvasMap, tube, removeNamed } = modules["parts.js"];
+
+// Local coordinates in millimetres: right, up, towards the driver.
+const rad = Math.PI / 180;
+function frame(parent, name, x, y, tilt) {
+  const g = group(parent, name);
+  g.position.set(x, y, .36);
+  g.rotation.set(-tilt * rad, Math.PI / 2, 0, 'YXZ');
+  g.scale.setScalar(.001);
+  return g;
+}
+
+function ink(map, strength = .48) {
+  return material(0xffffff, .73, 0, { map, emissiveMap: map,
+    emissive: 0xffffff, emissiveIntensity: strength });
+}
+
+function face(kind, labels, start, sweep, divisions) {
+  const small = labels.length === 2;
+  return canvasMap(512, 512, c => {
+    c.translate(256, 256);
+    const g = c.createRadialGradient(0, 34, 70, 0, 0, 252);
+    g.addColorStop(0, '#1a1b1d');
+    g.addColorStop(.76, '#131517');
+    g.addColorStop(1, '#070809');
+    c.fillStyle = g;
+    c.fillRect(-256,-256,512,512);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const steps = divisions * (labels.length - 1);
+    for (let i = 0; i <= steps; i++) {
+      const a = (start + sweep * i / steps) * rad;
+      const cos = Math.cos(a), sin = Math.sin(a);
+      const major = i % divisions === 0;
+      const red = (kind === 'tach' && i >= 5 * divisions) ||
+        (kind === 'temp' && i >= steps - 1) || (kind === 'fuel' && i < 2);
+      c.strokeStyle = c.fillStyle = red ? '#ea4031' : '#eeeede';
+      c.lineWidth = major ? 6 : 3;
+      const end = major ? 194 : 210;
+      c.beginPath();
+      c.moveTo(228*cos,228*sin);
+      c.lineTo(end*cos,end*sin);
+      c.stroke();
+      if (major) {
+        c.font = small ? 'bold 60px Arial' : kind === 'speed' ? 'bold 32px Arial' : 'bold 41px Arial';
+        c.fillText(labels[i / divisions], 157*cos, 157*sin);
+      }
+    }
+    c.fillStyle = '#dbded4';
+    c.font = small ? 'bold 42px Arial' : 'bold 25px Arial';
+    c.fillText({ speed:'km/h', tach:'x1000 r/min', temp:'TEMP', fuel:'FUEL' }[kind], 0, small ? 86 : -70);
+    if (kind === 'speed') {
+      // Retain the reading in the source GLB. Black dividers between drums.
+      c.fillStyle = '#040506';
+      c.fillRect(-87, 66, 174, 44);
+      c.font = 'bold 29px monospace';
+      [...'148206'].forEach((digit,i) => {
+        const x = (i-2.5)*27;
+        c.fillStyle = '#2c2d2e';
+        c.fillRect(x-12,71,24,33);
+        c.fillStyle = '#e0ded1';
+        c.fillText(digit,x,89);
+      });
+    }
+  });
+}
+
+function dial(g, kind, x, y, r, labels, start, sweep, divisions, value, mats) {
+  const d = group(g,kind);
+  d.position.set(x,y,0);
+  const map = face(kind,labels,start,sweep,divisions);
+  const disk = (radius,z,m) => surface(d,64,1,(u,v) => {
+    const a = -u*2*Math.PI;
+    return [radius*v*Math.cos(a),radius*v*Math.sin(a),z];
+  },m);
+  const plate = disk(r,1,ink(map));
+  const uv = plate.geometry.attributes.uv, pos = plate.geometry.attributes.position;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, .5 + pos.getX(i)/(2*r), .5 + pos.getY(i)/(2*r));
+  }
+  // The annulus rises in front of the face, against the back of the cover.
+  surface(d,64,4,(u,v) => {
+    const a = -u*2*Math.PI, k = Math.round(v*4);
+    const radius = r + [-.4,0,1.5,2,2.4][k];
+    return [radius*Math.cos(a),radius*Math.sin(a),[.7,6,7,6.7,-1][k]];
+  },mats.ring);
+  const a = -(start + sweep * value)*rad;
+  const pointer = group(d,'wskazowka');
+  pointer.rotation.z = a;
+  surface(pointer,1,1,(u,v) =>
+    [(u-.16)*r*1.04,(v-.5)*(1.08-.78*u)*r*.079,3.8],mats.orange);
+  disk(r*.115,4.3,mats.ring);
+  disk(r*.08,4.6,mats.black);
+}
+
+function cluster(car, mats) {
+  const g = frame(car,'wskazniki',-.533,.902,11);
+  // The face clears the existing dash slope. Front of the hood is X=-506.
+  box(g,[0,0,-19],[354,127,38],mats.ring,10);
+  box(g,[0,0,-2.6],[343,116,6],mats.black,3);
+  dial(g,'speed',-52,1,48,Array.from({length:12},(_,i)=>i*20),135,270,4,0,mats);
+  dial(g,'tach',52,1,48,[0,1,2,3,4,5,6],135,270,5,0,mats);
+  dial(g,'temp',-134,-3,27,['C','H'],205,130,6,0,mats);
+  dial(g,'fuel',134,-3,27,['E','F'],205,130,8,.55,mats);
+  // Unlit telltale windows, either side of the instrument binnacle.
+  for (const side of [-1,1]) {
+    for (const h of [-42,38]) for (let i=0;i<3;i++) {
+      box(g,[side*(115 + i*17),h,1.2],[15,10,1.2],mats.ring,.5);
+    }
+  }
+  const glass = material(0x657585,.12,.12,{ transparent:true, opacity:.085,
+    envMapIntensity:.52, depthWrite:false });
+  surface(g,24,4,(u,v)=>[(u-.5)*342,(v-.5)*115,8+4*u*(1-u)],glass);
+}
+
+function steering(car,mats) {
+  const g = frame(car,'kierownica_P10',-.365,.862,22);
+  const grip = material(0x2b292a,.68), pad = material(0x393738,.59);
+  // Moulded rim, slightly thicker at the thumb rests.
+  surface(g,96,16,(u,v)=>{
+    const a = 2*Math.PI*u, b = 2*Math.PI*v;
+    const bulge = 4*Math.exp(-(((Math.sin(a)-.18)/.13)**2));
+    const r = 187 + (15+bulge)*Math.cos(b) - bulge;
+    return [r*Math.cos(a),r*Math.sin(a),16*Math.sin(b)];
+  },grip);
+  box(g,[0,-8,-27],[97,92,57],grip,16);
+  for (const side of [-1,1]) {
+    const spoke = box(g,[side*127,-21,-8],[122,39,27],grip,11);
+    spoke.rotation.z = side*.145;
+    box(g,[side*129,-18,5],[54,21,4],mats.ring,1.8).rotation.z = side*.145;
+    // Switches behind the wheel. The ends point slightly towards the driver.
+    tube(g,[[side*27,4,-71],[side*96,10,-66],[side*142,22,-56],
+      [side*170,26,-47]],7,grip,12);
+    const stalk = group(g,'manetka');
+    stalk.position.set(side*168,26,-47);
+    stalk.rotation.z = side*.12;
+    box(stalk,[0,0,0],[71,21,23],mats.ring,7);
+    box(stalk,[side*27,0,0],[19,23,25],grip,6);
+    const legend = canvasMap(384,96,c=>{
+      c.font = 'bold 57px Arial';
+      c.textAlign = 'center';
+      c.fillStyle = '#d8d8d2';
+      c.fillText(side < 0 ? '◀   ▶  OFF' : 'INT   LO   HI',192,68);
+    });
+    surface(stalk,1,1,(u,v)=>[(u-.5)*41-side*6,(v-.5)*10,11.8],
+      new T.MeshBasicMaterial({map:legend,transparent:true,depthWrite:false}));
+  }
+  box(g,[0,-19,1],[177,102,37],grip,17);
+  box(g,[0,-19,13],[166,93,25],pad,12);
+  const logo = canvasMap(512,120,c=>{
+    c.font = 'bold 96px Arial';
+    c.textAlign = 'center';
+    c.fillStyle = '#171616';
+    c.fillText('NISSAN',256,93);
+    c.fillStyle = '#aaa8a5';
+    c.fillText('NISSAN',256,87);
+  });
+  surface(g,1,1,(u,v)=>[(u-.5)*72,(v-.5)*17-15,25.9],
+    new T.MeshBasicMaterial({map:logo,transparent:true,depthWrite:false}));
+}
+
+function dash(car) {
+  removeNamed(car,'zegary','kierownica','kierownica_poduszka','kierownica_znak','manetka_L','manetka_P');
+  const mats = { ring:material(0x202023,.53), black:material(0x0e0e10,.82),
+    orange:material(0xff5920,.5,0,{emissive:0xff4c12,emissiveIntensity:.36}) };
+  cluster(car,mats);
+  steering(car,mats);
+}
+
+return {dash};
+})();
+
+modules["mirrors.js"] = (()=>{
+
+const { group, material, tube, box, surface, removeNamed } = modules["parts.js"];
+
+function centre(car) {
+  removeNamed(car,'lusterko_wew_szklo','lusterko_wew','lusterko_wew_noga');
+  const frame=group(car,'lusterko_wew');
+  frame.position.set(-.40,1.232,0);
+  frame.rotation.y=-.287;
+  frame.rotation.z=-.11;
+  const plastic=material(0x242529,.57);
+  tube(frame,[[-.013,.019,0],[-.016,.038,0],[.064,.068,-.019]],.009,plastic,12);
+  box(frame,[.064,.068,-.019],[.031,.012,.042],plastic,.005);
+  box(frame,[0,0,0],[.033,.068,.244],plastic,.014);
+  box(frame,[.017,0,0],[.004,.055,.230],material(0x101115,.65),.002);
+  box(frame,[.009,-.035,0],[.018,.012,.035],plastic,.004);
+  return surface(frame,12,4,(u,v)=>[.0195,(v-.5)*.051,(.5-u)*.226],
+    material(0xe2e7ea,.08,.94));
+}
+
+// All rotations and zooms in driver mode have the same eye point. Reflect
+// this eye in each mirror and project the result directly onto its glass.
+// The side mirrors have a slightly wider, convex field of view.
+function mirrors(renderer,scene,car,eye) {
+  const panes=[
+    [centre(car),0],
+    [car.getObjectByName('lusterko_szklo_L'),1],
+    [car.getObjectByName('lusterko_szklo_P'),-1],
+  ].filter(([pane])=>pane).map(([pane,side])=>({pane,side,original:pane.material}));
+  const housings=['lusterko_wew','lusterko_L','lusterko_P'].map(n=>car.getObjectByName(n)).filter(Boolean);
+  const V=T.Vector3;
+  function reflect(item) {
+    const {pane,side}=item;
+    const middle=new V(side ? .023 : .0195,0,0).applyMatrix4(pane.matrixWorld);
+    const look=new V(1,side ? -.14 : -.105,side*.046).normalize();
+    const offset=eye.clone().sub(middle);
+    const normal=offset.clone().normalize().add(look).normalize();
+    const distance=offset.length();
+    const camera=new T.PerspectiveCamera(side ? 12 : 10,side ? 1.72 : 3.1,distance-.076,60);
+    camera.position.copy(eye).addScaledVector(normal,-2*offset.dot(normal));
+    camera.lookAt(middle);
+    camera.updateMatrixWorld(true);
+    const target=new T.WebGLRenderTarget(side ? 384 : 640,side ? 224 : 208);
+    renderer.setRenderTarget(target);
+    renderer.render(scene,camera);
+    const attr=pane.geometry.attributes.position, uv=[], p=new V();
+    const magnification=side ? 1.52 : 1.22;
+    for(let i=0;i<attr.count;i++){
+      p.fromBufferAttribute(attr,i).applyMatrix4(pane.matrixWorld).project(camera);
+      uv.push(.5+p.x*.5*magnification,.5+p.y*.5*magnification);
+    }
+    pane.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    item.image=new T.MeshBasicMaterial({map:target.texture,color:side ? 0xdce3eb : 0xeef1f6,side:T.DoubleSide});
+  }
+  let ready=false;
+  return on=>{
+    if(on && !ready){
+      const previous=renderer.getRenderTarget();
+      scene.updateMatrixWorld(true);
+      for(const housing of housings)housing.visible=false;
+      try {
+        for(const item of panes)reflect(item);
+        ready=true;
+      } finally {
+        renderer.setRenderTarget(previous);
+        for(const housing of housings)housing.visible=true;
+      }
+    }
+    for(const item of panes)item.pane.material=on ? item.image : item.original;
+  };
+}
+
+
+return {mirrors};
+})();
+
 modules["body.js"] = (()=>{
 
 const { group, material, surface, tube, removeNamed } = modules["parts.js"];
@@ -5786,6 +6510,11 @@ return {finish};
 })();
 
 modules["viewer.js"] = (()=>{
+const { consolePanel } = modules["console.js"];
+const { cabin } = modules["cabin.js"];
+const { seats } = modules["seats.js"];
+const { dash } = modules["dash.js"];
+const { mirrors } = modules["mirrors.js"];
 const { body } = modules["body.js"];
 const { doors } = modules["doors.js"];
 const { glazing } = modules["glass.js"];
@@ -5875,14 +6604,15 @@ function setView(name) {
 }
 // ---- widok z fotela kierowcy: kamera stoi w miejscu oczu, przeciaganie obraca glowe, szczypanie / kolko zmienia zblizenie
 const EYE = new THREE.Vector3(0.13, 1.14, 0.36);
-const drv = { on: false, yaw: 0, pitch: -0.13, zoom: 1 };
+let driverMirrors, lastDriverPose;
+const drv = { on: false, yaw: 0, pitch: -0.31, zoom: 1 };
 let outside = null;                 // zapamietana kamera zewnetrzna
 const clamp = THREE.MathUtils.clamp;
 function drvFov() {
-  // szerokosc pola widzenia ok. 84 st. w poziomie, ale w pionowym telefonie nie wiecej niz 88 st. w pionie
+  // szerokosc pola widzenia ok. 91 st. w poziomie, ale w pionowym telefonie nie wiecej niz 88 st. w pionie
   const a = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
-  const v = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(84) / 2) / a);
-  return clamp(THREE.MathUtils.radToDeg(v), 40, 88) / drv.zoom;
+  const v = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(91) / 2) / a);
+  return clamp(THREE.MathUtils.radToDeg(v), 61, 88) / drv.zoom;
 }
 function drvApply() {
   persp.fov = drvFov();
@@ -5894,12 +6624,14 @@ function drvApply() {
 function setDriver(on) {
   if (on === drv.on) return;
   drv.on = on;
+  lastDriverPose = null;
+  driverMirrors?.(on);
   document.body.classList.toggle('kier', on);
   controls.enabled = !on;
   if (on) {
     controls.autoRotate = false;
     outside = { p: persp.position.clone(), t: controls.target.clone() };
-    Object.assign(drv, { yaw: 0, pitch: -0.13, zoom: 1 });
+    Object.assign(drv, { yaw: 0, pitch: -0.31, zoom: 1 });
     persp.near = 0.03;
     drvApply();
   } else {
@@ -5951,6 +6683,7 @@ window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drv.on) le
 
 let ortho = null;
 function resize() {
+  lastDriverPose = null;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
   persp.aspect = w / h;
@@ -5990,6 +6723,10 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     wheels(car);
     body(car);
     doors(car);
+    seats(car);
+    dash(car);
+    consolePanel(car);
+    cabin(car);
   }
   let tris = 0;
   g.scene.traverse((o) => {
@@ -6008,6 +6745,7 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
     glazing(car);
   }
   scene.add(g.scene);
+  if (!sil && car.getObjectByName('lusterko_wew')) driverMirrors=mirrors(renderer,scene,car,EYE);
   if (info) info.remove();
   window.__tris = tris;
   document.body.classList.add('gotowe');
@@ -6020,7 +6758,13 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(MODEL, (g) => {
 
 function loop() {
   requestAnimationFrame(loop);
-  if (drv.on) drvApply(); else controls.update();
+  if (drv.on) {
+    // Nothing in the parked cabin animates unless the user looks around.
+    if (lastDriverPose && drv.yaw===lastDriverPose.yaw &&
+        drv.pitch===lastDriverPose.pitch && drv.zoom===lastDriverPose.zoom) return;
+    drvApply();
+    lastDriverPose={yaw:drv.yaw,pitch:drv.pitch,zoom:drv.zoom};
+  } else controls.update();
   renderer.render(scene, camera);
 }
 window.__drv = drv;
