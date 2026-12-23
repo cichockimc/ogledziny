@@ -7,7 +7,7 @@ Strona: https://cichockimc.github.io/ogledziny/primera/
 
 Bryła jest zbudowana od zera kodem, bez gotowego modelu. Wymiary główne są katalogowe
 (4400 × 1700 × 1390 mm, rozstaw osi 2550, rozstaw kół 1470/1460), a linie nadwozia odczytane
-z czterorzutowego rysunku wymiarowego. Znaczki nie mają logo ani napisów.
+z czterorzutowego rysunku wymiarowego. Detale wykończenia są nakładane przez Three.js podczas ładowania modelu.
 
 Przycisk „Miejsce kierowcy” (albo adres z `#kierowca`) przenosi do środka; wraca się przyciskiem
 „Na zewnątrz”, klawiszem Esc albo cofnięciem w przeglądarce. „Lab” prowadzi na https://lab.cichocki.co.uk/, skąd jest link z powrotem.
@@ -66,9 +66,20 @@ python3 plate.py out
 python3 deska.py out
 python3 build.py out/primera_raw.glb
 npm install
-npx esbuild viewer.js --bundle --format=esm --minify --outfile=../viewer.js
+npm run build
 npx gltf-transform meshopt out/primera_raw.glb ../primera.glb
 ```
 
 `?dbg&view=fl|rr|side|front|rear|top|plate|wheel` wyłącza pętlę renderowania i ustawia kamerę (do zrzutów).
 `?cam=x,y,z&tgt=x,y,z` ustawia dowolne zbliżenie.
+
+## Szczegóły modelu w przeglądarce
+
+`src/parts.js` udostępnia siatki parametryczne i tekstury. `src/front.js`, `src/rear.js`
+i `src/finish.js` korzystają z krawędzi lamp i punktów mocowania w bazowym GLB.
+Wygenerowane detale są częścią strony. Sam eksport z Blendera zawiera bazowy model.
+Tryb pomiaru sylwetki (`?sil`) pozostaje przy geometrii pierwotnej.
+
+Wzorzec nadwozia to [sedan z 1991 r.](https://archive.classiccar-auctions.com/en/nissan-primera-2-0-lx-1991/).
+Kształt oznaczenia 2.0 D jest przybliżony. Test wizualny po przebudowie powinien objąć oba
+narożniki, lampy na wprost i przejście między widokiem kierowcy a obrotem samochodu.
