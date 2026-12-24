@@ -125,3 +125,12 @@ Profil kloszy, obrzeża i wnęka tablicy powstały z pomocą zdjęć [tyłu seda
 oraz [wersji 2.0 D](https://auta5p.eu/katalog/nissan/primera_06a.jpg).
 Położenie zamka i kształt emblematów są oszacowane ze zdjęć.
 [Porównanie](pomiary/P10-B.webp).
+
+### Konsola i deska
+
+Wzorem były zdjęcia [deski](https://archive.classiccar-auctions.com/wp-content/uploads/img/2023/2023-2159/2023-2159-25.jpg)
+i [konsoli](https://archive.classiccar-auctions.com/wp-content/uploads/img/2023/2023-2159/2023-2159-26.jpg)
+europejskiego LX z 1991 r. Model zachowuje ręczną skrzynię biegów i dotychczasową
+częstotliwość na wyświetlaczu. Radio kasetowe, przyciski i panel ogrzewania
+są wizualną rekonstrukcją. Wyposażenie konkretnego egzemplarza 2.0 D mogło się różnić.
+[Porównanie](pomiary/P10-C.webp).
