@@ -109,3 +109,11 @@ narożniki, lampy na wprost i przejście między widokiem kierowcy a obrotem sam
 `src/body.js` koryguje odbicia na blasze i tworzy obudowy lusterek. `src/glass.js` dopasowuje wycieraczki, uszczelki i ogrzewanie do powierzchni szyb. `src/doors.js` odpowiada za klamki, zamki i pozostałe detale poszycia.
 
 `src/dash.js`, `src/cabin.js`, `src/console.js` i `src/seats.js` tworzą wyposażenie kabiny. W tej wersji 2.0 D po prawej stronie prędkościomierza jest analogowy zegar Quartz. Pokazuje lokalną godzinę urządzenia i odświeża się co minutę. Wzór tapicerki i detale wyposażenia są przybliżone. `src/mirrors.js` generuje trzy odbicia z geometrii sceny przy pierwszym wejściu za kierownicę i odświeża je po zmianie oświetlenia studia. Obrót głowy i zoom nie przesuwają oczu, więc ponowne renderowanie lusterek w każdej klatce jest zbędne.
+
+### Zestaw wskaźników 2.0 D
+
+Układ pionowych wskaźników po lewej i położenie kontrolek opierają się na
+[zdjęciu zegarów 2.0 D CD20 z 1992 r.](https://www.desguacesvinagre.com/piezas-vehiculos/18148-cuadro_instrumentos_nissan_primera_2_0_d_cd20_4p.html).
+Przebieg 148 206,0 km i wyzerowany licznik dzienny są elementami modelu.
+Symbole ostrzegawcze i trzpienie nie są interaktywne. Podświetlenie tarcz
+włącza się ze światłami pozycyjnymi. [Porównanie](pomiary/P10-A.webp).
