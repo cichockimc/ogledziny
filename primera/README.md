@@ -117,3 +117,11 @@ Układ pionowych wskaźników po lewej i położenie kontrolek opierają się na
 Przebieg 148 206,0 km i wyzerowany licznik dzienny są elementami modelu.
 Symbole ostrzegawcze i trzpienie nie są interaktywne. Podświetlenie tarcz
 włącza się ze światłami pozycyjnymi. [Porównanie](pomiary/P10-A.webp).
+
+### Tył sedana
+
+W podglądzie 3D tylne lampy mają osobne sekcje po obu stronach szczeliny klapy.
+Profil kloszy, obrzeża i wnęka tablicy powstały z pomocą zdjęć [tyłu sedana LX](https://archive.classiccar-auctions.com/wp-content/uploads/img/2023/2023-2159/2023-2159-16.jpg)
+oraz [wersji 2.0 D](https://auta5p.eu/katalog/nissan/primera_06a.jpg).
+Położenie zamka i kształt emblematów są oszacowane ze zdjęć.
+[Porównanie](pomiary/P10-B.webp).
