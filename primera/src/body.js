@@ -56,7 +56,7 @@ function smoothPaint(o) {
   const avg=new T.Vector3();
   points.forEach((p,i)=>{
     const {x,y,z}=p,n=normals[i];
-    const quarter=x>1.025 && x<2.1 && Math.abs(z)>.50 && y>.56 && y<1.21;
+    const quarter=x>1.025 && x<2.1 && Math.abs(z)>.50 && y>.54 && y<1.21;
     const hood=x<-.98 && x>-2.13 && y>.65 && n.y>.62;
     if (!quarter && !hood) { n.toArray(result,i*3); return; }
     avg.set(0,0,0);
@@ -78,6 +78,24 @@ function smoothPaint(o) {
       const tangent=new T.Vector3(slope,.026+.14*(1-T.MathUtils.smoothstep(y,.565,.625)),Math.sign(z)).normalize();
       const blend=T.MathUtils.smoothstep(x,1.58,1.89)*(1-T.MathUtils.smoothstep(y,.724,.77));
       avg.normalize().lerp(tangent,blend*.94);
+    }
+    if(quarter && y<.60 && x>1.86 && Math.abs(z)>.73) {
+      // The last two painted vertices share a normal with the upper
+      // bumper ledge. Keep the highlight on the plastic, off the wing.
+      const roll = new T.Vector3(.16+1.4*(x-1.86),.065,Math.sign(z)).normalize();
+      avg.normalize().lerp(roll,1-T.MathUtils.smoothstep(y,.565,.60));
+    }
+    if(quarter && y>.82 && y<.975 && Math.abs(z)>.62) {
+      // The side crease ends at the foot of the C-pillar. Farther aft,
+      // two nearly coincident rows in the source mesh have opposite
+      // vertical slopes. Roll the reflection over those rows together.
+      const step=T.MathUtils.smoothstep;
+      const weight=step(x,1.25,1.57)*(1-step(x,1.956,2.10)) *
+        step(y,.82,.895)*(1-step(y,.932,.973))*step(Math.abs(z),.62,.69);
+      const angle=.37+.12*step(y,.82,.898)+.66*step(y,.898,.960);
+      const taper=.135-.05*step(y,.90,.955);
+      const roll=new T.Vector3(taper,Math.sin(angle),Math.sign(z)*Math.cos(angle)).normalize();
+      avg.normalize().lerp(roll,weight);
     }
     n.clone().lerp(avg.normalize(),quarter ? .94 : .58).normalize().toArray(result,i*3);
   });
@@ -138,6 +156,22 @@ function rearDoorArc(o) {
   g.setIndex(triangles);
 }
 
+// Two vertices at the corner of the bumper lip run back in the
+// opposite direction. Realign both copies of that short edge at the
+// join between the plastic ledge and the painted return.
+function bumperJoin(o) {
+  const pos=o.geometry.attributes.position, p=new T.Vector3();
+  const inverse=o.matrixWorld.clone().invert();
+  for(let i=0;i<pos.count;i++) {
+    p.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+    if(p.x<1.96 || p.x>2.01 || Math.abs(p.z)<.75 || p.y<.55 || p.y>.56) continue;
+    if(p.x>2) p.set(1.984,.564,Math.sign(p.z)*.754);
+    else p.set(1.961,.566,Math.sign(p.z)*.765);
+    p.applyMatrix4(inverse);
+    pos.setXYZ(i,p.x,p.y,p.z);
+  }
+}
+
 export function body(car) {
   car.updateMatrixWorld(true);
   // Pull the rear cabin lining inside the wheel housing. Without the cutout
@@ -161,6 +195,7 @@ export function body(car) {
   car.getObjectByName('nadwozie').traverse(o=>{
     if (!o.isMesh) return;
     rearDoorArc(o);
+    if(o.material.name==='lakier' || o.material.name==='plastik_szary') bumperJoin(o);
     if(o.material.name==='lakier')smoothPaint(o);
   });
   for(const s of [1,-1])mirror(car,s);
